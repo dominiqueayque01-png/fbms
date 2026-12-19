@@ -1,0 +1,24 @@
+# Local development PostgreSQL service (optional — use if Docker Desktop is installed)
+# Do NOT use these development credentials in production.
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: fbms-postgres-dev
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: fbms_dev
+      POSTGRES_PASSWORD: fbms_dev_local_only
+      POSTGRES_DB: fbms_dev
+      TZ: UTC
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - fbms_pgdata_dev:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U fbms_dev -d fbms_dev"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  fbms_pgdata_dev:

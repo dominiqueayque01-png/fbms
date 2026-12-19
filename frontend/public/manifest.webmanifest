@@ -1,0 +1,10 @@
+{
+  "name": "Family Business Management System",
+  "short_name": "FBMS",
+  "description": "Karinderya & Sari-Sari Store Family Business Management System",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f8fafc",
+  "theme_color": "#0f172a",
+  "icons": []
+}

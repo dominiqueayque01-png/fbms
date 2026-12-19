@@ -1,0 +1,22 @@
+{
+  "name": "fbms-root",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Family Business Management System (Karinderya + Sari-Sari Store)",
+  "scripts": {
+    "install:all": "npm --prefix backend install && npm --prefix frontend install",
+    "dev:backend": "npm --prefix backend run start:dev",
+    "dev:frontend": "npm --prefix frontend run dev",
+    "build": "npm --prefix backend run build && npm --prefix frontend run build",
+    "build:backend": "npm --prefix backend run build",
+    "build:frontend": "npm --prefix frontend run build",
+    "lint": "npm --prefix backend run lint && npm --prefix frontend run lint",
+    "format": "npm --prefix backend run format && npm --prefix frontend run format",
+    "typecheck": "npm --prefix backend run typecheck && npm --prefix frontend run typecheck",
+    "test": "npm --prefix backend run test && npm --prefix frontend run test",
+    "test:e2e": "npm --prefix backend run test:e2e",
+    "db:migrate": "npm --prefix backend run migration:run",
+    "db:migrate:revert": "npm --prefix backend run migration:revert",
+    "db:seed:system": "npm --prefix backend run seed:system"
+  }
+}
