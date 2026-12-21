@@ -56,7 +56,7 @@ Deploy FBMS online so you can use it at the **tindahan**, at **home**, and at **
    - **Region:** **Singapore**
    - **Root Directory:** `backend`
    - **Runtime:** `Node`
-   - **Build Command:** `npm ci && npm run build`
+   - **Build Command:** `npm ci --include=dev && npm run build`
    - **Start Command:** `npm run start:render`
    - **Instance Type:** **Free**
 4. Under **Environment Variables**, add:

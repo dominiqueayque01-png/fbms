@@ -31,31 +31,31 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     { to: '/', label: 'Dashboard', icon: LayoutDashboard, visible: true },
     {
       to: '/karinderya/sales',
-      label: 'Karinderya Sales',
+      label: 'Karinderya',
       icon: UtensilsCrossed,
       visible: hasPermission('karinderya:read'),
     },
     {
       to: '/karinderya/menu',
-      label: 'Karinderya Menu',
+      label: 'Dishes',
       icon: BookOpen,
       visible: hasPermission('karinderya:read'),
     },
     {
       to: '/sari-sari/sales',
-      label: 'Sari-Sari Sales',
+      label: 'Sari-Sari',
       icon: Store,
       visible: hasPermission('sari_sari:read'),
     },
     {
       to: '/sari-sari/products',
-      label: 'Sari-Sari Products',
+      label: 'Products',
       icon: Package,
       visible: hasPermission('sari_sari:read'),
     },
     {
       to: '/grocery-list',
-      label: 'Balintawak Grocery List',
+      label: 'Grocery',
       icon: ShoppingCart,
       visible: true,
     },
@@ -67,25 +67,25 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     },
     {
       to: '/inventory',
-      label: 'Inventory Ledger',
+      label: 'Stock',
       icon: Boxes,
       visible: true,
     },
     {
       to: '/production',
-      label: 'Food Production',
+      label: 'Production',
       icon: ChefHat,
       visible: hasPermission('karinderya:read'),
     },
     {
       to: '/expenses',
-      label: 'Expenses & Bills',
+      label: 'Expenses',
       icon: Receipt,
       visible: hasPermission('finance:read'),
     },
     {
       to: '/cash',
-      label: 'Shared Cash & Closing',
+      label: 'Cash',
       icon: Wallet,
       visible: hasPermission('finance:read'),
     },
@@ -97,39 +97,57 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     },
     {
       to: '/users',
-      label: 'Users & Staff',
+      label: 'Users',
       icon: Users,
       visible: hasPermission('users:read'),
     },
     {
       to: '/audit-logs',
-      label: 'Audit Logs',
+      label: 'Logs',
       icon: ShieldCheck,
       visible: hasPermission('audit:read'),
     },
   ].filter((item) => item.visible);
 
+  const mobileQuickTabs = [
+    { to: '/', label: 'Home', icon: LayoutDashboard, visible: true },
+    {
+      to: '/karinderya/sales',
+      label: 'Karinderya',
+      icon: UtensilsCrossed,
+      visible: hasPermission('karinderya:read'),
+    },
+    {
+      to: '/sari-sari/sales',
+      label: 'Sari-Sari',
+      icon: Store,
+      visible: hasPermission('sari_sari:read'),
+    },
+    { to: '/grocery-list', label: 'Grocery', icon: ShoppingCart, visible: true },
+  ].filter((item) => item.visible);
+
   const sidebarContent = (
-    <div className="flex h-full flex-col bg-slate-900 text-slate-100">
-      <div className="flex items-center justify-between border-b border-slate-800 px-5 py-4">
-        <div>
-          <p className="text-base font-semibold tracking-tight text-white">FBMS</p>
-          <p className="text-xs text-slate-400">Karinderya &amp; Sari-Sari</p>
+    <div className="flex h-full flex-col border-r border-line bg-surface-subtle text-ink">
+      <div className="flex items-center justify-between px-4 py-4">
+        <div className="flex items-center gap-2">
+          <span className="text-base font-bold tracking-tight text-ink">FBMS</span>
+          {ENV.appEnv !== 'production' && (
+            <span className="rounded bg-amber-100 px-1.5 py-0.5 text-[11px] font-medium text-amber-900">
+              Dev
+            </span>
+          )}
         </div>
         <button
           type="button"
           onClick={() => setMobileOpen(false)}
-          className="rounded-lg p-2 text-slate-400 hover:bg-slate-800 hover:text-white lg:hidden"
+          className="rounded-lg p-1.5 text-ink-muted hover:bg-surface-muted hover:text-ink lg:hidden"
           aria-label="Close navigation"
         >
           <X className="h-5 w-5" />
         </button>
       </div>
 
-      <nav className="flex-1 space-y-1 overflow-y-auto px-3 py-4">
-        <p className="px-3 pb-1 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-          Active Modules
-        </p>
+      <nav className="flex-1 space-y-0.5 overflow-y-auto px-2.5 pb-4">
         {navItems.map((item) => {
           const Icon = item.icon;
           return (
@@ -139,50 +157,53 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               end={item.to === '/'}
               onClick={() => setMobileOpen(false)}
               className={({ isActive }) =>
-                `flex items-center gap-3 rounded-lg px-3 py-3 text-sm font-medium transition-colors ${
+                `flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium transition-colors duration-150 ${
                   isActive
-                    ? 'bg-slate-800 text-white'
-                    : 'text-slate-300 hover:bg-slate-800/60 hover:text-white'
+                    ? 'border border-line bg-white text-ink shadow-[0_1px_2px_rgba(0,0,0,0.04)]'
+                    : 'border border-transparent text-ink-muted hover:bg-surface-muted/70 hover:text-ink'
                 }`
               }
             >
-              <Icon className="h-5 w-5 shrink-0" />
-              {item.label}
+              <Icon className="h-4 w-4 shrink-0" />
+              <span>{item.label}</span>
             </NavLink>
           );
         })}
       </nav>
 
-      <div className="border-t border-slate-800 p-4">
-        <div className="mb-3">
-          <p className="text-sm font-medium text-white">{user?.fullName}</p>
-          <p className="text-xs text-slate-400">
-            @{user?.username} · {user?.roles.join(', ')}
-          </p>
+      <div className="border-t border-line p-3">
+        <div className="flex items-center justify-between gap-2 px-1.5 pb-2.5">
+          <div className="min-w-0">
+            <p className="truncate text-sm font-medium text-ink">{user?.fullName}</p>
+            <p className="truncate text-xs text-ink-muted">@{user?.username}</p>
+          </div>
+          <button
+            type="button"
+            onClick={() => void logout()}
+            className="rounded-lg p-2 text-ink-muted hover:bg-surface-muted hover:text-ink"
+            aria-label="Sign out"
+            title="Sign out"
+          >
+            <LogOut className="h-4 w-4" />
+          </button>
         </div>
-        <button
-          type="button"
-          onClick={() => void logout()}
-          className="flex w-full items-center justify-center gap-2 rounded-lg bg-slate-800 px-3 py-2.5 text-sm font-medium text-slate-200 hover:bg-slate-700"
-        >
-          <LogOut className="h-4 w-4" />
-          Sign Out
-        </button>
       </div>
     </div>
   );
 
   return (
-    <div className="flex min-h-screen bg-slate-50">
+    <div className="flex min-h-screen bg-white">
       {/* Desktop Sidebar */}
-      <aside className="hidden w-72 shrink-0 lg:block print:hidden">{sidebarContent}</aside>
+      <aside className="hidden w-56 shrink-0 lg:block print:hidden">
+        <div className="sticky top-0 h-screen">{sidebarContent}</div>
+      </aside>
 
       {/* Mobile Drawer */}
       {mobileOpen && (
         <div className="fixed inset-0 z-50 flex lg:hidden">
-          <div className="w-72 max-w-[85vw] shrink-0 shadow-xl">{sidebarContent}</div>
+          <div className="w-64 max-w-[82vw] shrink-0 shadow-xl">{sidebarContent}</div>
           <div
-            className="flex-1 bg-slate-900/50"
+            className="flex-1 bg-black/25"
             onClick={() => setMobileOpen(false)}
             aria-hidden="true"
           />
@@ -191,37 +212,59 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
       {/* Main Content */}
       <div className="flex min-w-0 flex-1 flex-col">
-        {ENV.appEnv !== 'production' && (
-          <div className="bg-amber-500 px-4 py-1.5 text-center text-xs font-semibold text-slate-950 print:hidden">
-            DEVELOPMENT ENVIRONMENT — Local development data only (Timezone: {ENV.timezone})
-          </div>
-        )}
-
-        <header className="sticky top-0 z-30 flex items-center justify-between border-b border-slate-200 bg-white px-4 py-3 sm:px-6 print:hidden">
-          <div className="flex items-center gap-3">
+        <header className="sticky top-0 z-30 flex h-12 items-center justify-between border-b border-line bg-white/95 px-4 backdrop-blur-sm sm:px-6 print:hidden">
+          <div className="flex items-center gap-2.5">
             <button
               type="button"
               onClick={() => setMobileOpen(true)}
-              className="rounded-lg p-2 text-slate-600 hover:bg-slate-100 lg:hidden"
-              aria-label="Open navigation"
+              className="-ml-1.5 rounded-lg p-1.5 text-ink-muted hover:bg-surface-subtle hover:text-ink lg:hidden"
+              aria-label="Open menu"
             >
-              <Menu className="h-6 w-6" />
+              <Menu className="h-5 w-5" />
             </button>
-            <div>
-              <h1 className="text-sm font-semibold text-slate-900 sm:text-base">
-                Family Business Management System
-              </h1>
-              <p className="hidden text-xs text-slate-500 sm:block">
-                Separate business records · One shared cash pool
-              </p>
-            </div>
+            <span className="text-sm font-semibold text-ink lg:hidden">FBMS</span>
           </div>
 
           <ConnectionStatusBadge status={connectionStatus} />
         </header>
 
-        <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 sm:px-6">{children}</main>
+        <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-6 pb-24 sm:px-6 lg:pb-10">
+          {children}
+        </main>
       </div>
+
+      {/* Mobile Quick Bottom Bar */}
+      <nav
+        aria-label="Quick navigation"
+        className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t border-line bg-white/95 backdrop-blur-sm lg:hidden print:hidden"
+      >
+        {mobileQuickTabs.map((item) => {
+          const Icon = item.icon;
+          return (
+            <NavLink
+              key={item.to}
+              to={item.to}
+              end={item.to === '/'}
+              className={({ isActive }) =>
+                `flex flex-col items-center justify-center gap-0.5 py-2 text-[11px] font-medium ${
+                  isActive ? 'text-ink' : 'text-ink-muted'
+                }`
+              }
+            >
+              <Icon className="h-4 w-4" />
+              <span>{item.label}</span>
+            </NavLink>
+          );
+        })}
+        <button
+          type="button"
+          onClick={() => setMobileOpen(true)}
+          className="flex flex-col items-center justify-center gap-0.5 py-2 text-[11px] font-medium text-ink-muted"
+        >
+          <Menu className="h-4 w-4" />
+          <span>More</span>
+        </button>
+      </nav>
     </div>
   );
 }

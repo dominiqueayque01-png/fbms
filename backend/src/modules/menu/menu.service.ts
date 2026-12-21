@@ -121,6 +121,7 @@ export class MenuService {
           isActive: true,
           availableForDate: dto.availableToday === false ? null : todayDate,
           isEverydayItem: Boolean(dto.isEverydayItem),
+          imageUrl: dto.imageUrl?.trim() || null,
         }),
       );
 
@@ -196,6 +197,9 @@ export class MenuService {
     }
     if (dto.isEverydayItem !== undefined) {
       existing.isEverydayItem = dto.isEverydayItem;
+    }
+    if (dto.imageUrl !== undefined) {
+      existing.imageUrl = dto.imageUrl ? dto.imageUrl.trim() : null;
     }
 
     await this.dataSource.transaction(async (manager) => {

@@ -125,28 +125,22 @@ export function SariSariProductsPage() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h2 className="text-xl font-bold text-slate-900">Sari-Sari Store Products</h2>
-        <p className="text-sm text-slate-600">
-          Supports wholesale purchases and tingi-tingi retail unit conversions (stock derived from
-          the movement ledger).
-        </p>
-      </div>
+      <h1 className="text-xl font-bold tracking-tight text-ink">Products</h1>
 
       {error && (
-        <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">
+        <div role="alert" className="rounded-lg border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-sm text-rose-800">
           {error}
         </div>
       )}
       {successMsg && (
-        <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
+        <div role="status" className="rounded-lg border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-sm text-emerald-800">
           {successMsg}
         </div>
       )}
 
       <form
         onSubmit={handleCreateProduct}
-        className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"
+        className="space-y-4 rounded-xl border border-line bg-white p-5"
       >
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <div>

@@ -1,42 +1,27 @@
-import { Wifi, WifiOff, RefreshCw } from 'lucide-react';
-import { ConnectionStatus } from '../types/domain';
+export type ConnectionStatus = 'connected' | 'reconnecting' | 'offline';
 
-interface Props {
-  status: ConnectionStatus;
-}
+export function ConnectionStatusBadge({ status }: { status: ConnectionStatus }) {
+  const dotClass =
+    status === 'connected'
+      ? 'bg-emerald-600'
+      : status === 'reconnecting'
+        ? 'bg-amber-500'
+        : 'bg-rose-600';
 
-export function ConnectionStatusBadge({ status }: Props) {
-  if (status === 'connected') {
-    return (
-      <span
-        data-testid="connection-status"
-        className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1 text-xs font-medium text-emerald-700 ring-1 ring-inset ring-emerald-600/20"
-      >
-        <Wifi className="h-3.5 w-3.5" aria-hidden="true" />
-        Live Connected
-      </span>
-    );
-  }
-
-  if (status === 'reconnecting') {
-    return (
-      <span
-        data-testid="connection-status"
-        className="inline-flex items-center gap-1.5 rounded-full bg-amber-50 px-3 py-1 text-xs font-medium text-amber-800 ring-1 ring-inset ring-amber-600/20"
-      >
-        <RefreshCw className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
-        Reconnecting…
-      </span>
-    );
-  }
+  const label =
+    status === 'connected'
+      ? 'Live Connected'
+      : status === 'reconnecting'
+        ? 'Reconnecting'
+        : 'Offline';
 
   return (
     <span
       data-testid="connection-status"
-      className="inline-flex items-center gap-1.5 rounded-full bg-rose-50 px-3 py-1 text-xs font-medium text-rose-700 ring-1 ring-inset ring-rose-600/20"
+      className="inline-flex items-center gap-1.5 text-xs font-medium text-ink-muted"
     >
-      <WifiOff className="h-3.5 w-3.5" aria-hidden="true" />
-      Offline
+      <span className={`h-2 w-2 rounded-full ${dotClass}`} aria-hidden="true" />
+      <span>{label}</span>
     </span>
   );
 }

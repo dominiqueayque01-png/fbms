@@ -1,19 +1,14 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  Bus,
   CheckCircle2,
   Circle,
   Copy,
   FileDown,
-  History,
   Pencil,
   Plus,
-  ReceiptText,
   RotateCcw,
-  ShoppingCart,
   Star,
   Trash2,
-  Wallet,
 } from 'lucide-react';
 import { ActionModal } from '../../components/ActionModal';
 import { ApiError, apiRequest } from '../../lib/api-client';
@@ -41,9 +36,7 @@ export function GroceryListPage() {
   const canReadFinance = hasPermission('finance:read');
   const todayManila = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Manila' });
 
-  // Main page tab: Active Grocery List vs Recent Grocery Lists
   const [pageTab, setPageTab] = useState<'ACTIVE' | 'RECENT'>('ACTIVE');
-
   const [items, setItems] = useState<GroceryListItem[]>([]);
   const [historyInvoices, setHistoryInvoices] = useState<GroceryListInvoice[]>([]);
   const [historyDateFilter, setHistoryDateFilter] = useState<string>(todayManila);
@@ -54,7 +47,6 @@ export function GroceryListPage() {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
-  // Market Fare / Pamasahe (persisted locally so regular fare stays pre-filled)
   const [fareInput, setFareInput] = useState<string>(() => {
     try {
       return localStorage.getItem(FARE_STORAGE_KEY) ?? '0';
@@ -63,14 +55,12 @@ export function GroceryListPage() {
     }
   });
 
-  // Quick-add form (ingredient name + budget only — no kilo/measurement fields)
   const [name, setName] = useState('');
   const [budgetAmount, setBudgetAmount] = useState('');
   const [notes, setNotes] = useState('');
   const [isAlwaysNew, setIsAlwaysNew] = useState(false);
   const [submitting, setSubmitting] = useState(false);
 
-  // Filter & modals
   const [filter, setFilter] = useState<'ALL' | 'TO_BUY' | 'BOUGHT' | 'ALWAYS'>('ALL');
   const [editTarget, setEditTarget] = useState<GroceryListItem | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<GroceryListItem | null>(null);
@@ -88,7 +78,7 @@ export function GroceryListPage() {
     try {
       localStorage.setItem(FARE_STORAGE_KEY, val);
     } catch {
-      // ignore storage errors
+      // ignore
     }
   };
 
@@ -99,9 +89,7 @@ export function GroceryListPage() {
 
   const loadData = useCallback(
     async (silent = false) => {
-      if (!silent) {
-        setLoading(true);
-      }
+      if (!silent) setLoading(true);
       setError(null);
       try {
         const historyUrl = showAllHistoryDates
@@ -119,11 +107,9 @@ export function GroceryListPage() {
         setHistoryInvoices(historyRes);
         setCashSummary(cashRes);
       } catch (err) {
-        setError(err instanceof Error ? err.message : 'Failed to load grocery list.');
+        setError(err instanceof Error ? err.message : 'Failed to load list.');
       } finally {
-        if (!silent) {
-          setLoading(false);
-        }
+        if (!silent) setLoading(false);
       }
     },
     [canReadFinance, historyDateFilter, showAllHistoryDates],
@@ -133,13 +119,11 @@ export function GroceryListPage() {
     void loadData(false);
   }, [loadData]);
 
-  // Silent live refresh when another device updates the list
   useEffect(() => {
     if (reconnectVersion === 0 && liveSyncVersion === 0) return;
     void loadData(true);
   }, [reconnectVersion, liveSyncVersion, loadData]);
 
-  // Automatic live budgeting computed directly from current items + fare
   const budgetStats = useMemo(() => {
     let itemsCents = 0;
     let boughtCents = 0;
@@ -159,8 +143,6 @@ export function GroceryListPage() {
     }
 
     const fareCents = Math.round(fareAmount * 100);
-    const remainingCents = itemsCents - boughtCents;
-
     return {
       totalItems: items.length,
       boughtCount,
@@ -170,7 +152,7 @@ export function GroceryListPage() {
       fareTotal: fareCents / 100,
       grandTotal: (itemsCents + fareCents) / 100,
       boughtTotal: boughtCents / 100,
-      remainingBudget: remainingCents / 100,
+      remainingBudget: (itemsCents - boughtCents) / 100,
     };
   }, [items, fareAmount]);
 
@@ -178,7 +160,6 @@ export function GroceryListPage() {
   const cashDifference =
     cashPoolBalance !== null ? cashPoolBalance - budgetStats.grandTotal : null;
 
-  // Always-in-the-list items currently saved + suggested starter staples not yet added
   const alwaysItems = useMemo(() => items.filter((it) => it.isAlwaysInList), [items]);
   const missingStarterStaples = useMemo(() => {
     const existingLower = new Set(items.map((it) => it.name.trim().toLowerCase()));
@@ -199,10 +180,7 @@ export function GroceryListPage() {
     e.preventDefault();
     const trimmedName = name.trim();
     const parsedBudget = Number(budgetAmount);
-    if (!trimmedName || Number.isNaN(parsedBudget) || parsedBudget < 0) {
-      setError('Please enter an ingredient name and a valid budget amount.');
-      return;
-    }
+    if (!trimmedName || Number.isNaN(parsedBudget) || parsedBudget < 0) return;
 
     setSubmitting(true);
     setError(null);
@@ -224,7 +202,7 @@ export function GroceryListPage() {
       setIsAlwaysNew(false);
       nameInputRef.current?.focus();
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Failed to add ingredient.');
+      setError(err instanceof ApiError ? err.message : 'Add failed.');
     } finally {
       setSubmitting(false);
     }
@@ -233,9 +211,7 @@ export function GroceryListPage() {
   const handleQuickAddStapleConfirm = async (values: Record<string, string>) => {
     if (!quickAddStaple) return;
     const parsedBudget = Number(values.budgetAmount);
-    if (Number.isNaN(parsedBudget) || parsedBudget < 0) {
-      throw new Error('Please enter a valid budget amount.');
-    }
+    if (Number.isNaN(parsedBudget) || parsedBudget < 0) return;
     const created = await apiRequest<GroceryListItem>('/grocery-list', {
       method: 'POST',
       body: {
@@ -251,9 +227,7 @@ export function GroceryListPage() {
   const handleAddAlwaysModalConfirm = async (values: Record<string, string>) => {
     const trimmedName = (values.name || '').trim();
     const parsedBudget = Number(values.budgetAmount);
-    if (!trimmedName || Number.isNaN(parsedBudget) || parsedBudget < 0) {
-      throw new Error('Please enter a valid ingredient name and budget.');
-    }
+    if (!trimmedName || Number.isNaN(parsedBudget) || parsedBudget < 0) return;
     const created = await apiRequest<GroceryListItem>('/grocery-list', {
       method: 'POST',
       body: {
@@ -278,13 +252,12 @@ export function GroceryListPage() {
         body: { isAlwaysInList: nextAlways },
       });
       setItems((prev) => prev.map((it) => (it.id === item.id ? updated : it)));
-    } catch (err) {
+    } catch {
       setItems((prev) =>
         prev.map((it) =>
           it.id === item.id ? { ...it, isAlwaysInList: item.isAlwaysInList } : it,
         ),
       );
-      setError(err instanceof ApiError ? err.message : 'Failed to update always-in-list option.');
     }
   };
 
@@ -308,20 +281,14 @@ export function GroceryListPage() {
         },
       });
 
-      // Prepend newly saved invoice into Recent Grocery Lists immediately
       if (showAllHistoryDates || historyDateFilter === res.invoice.invoiceDate) {
         setHistoryInvoices((prev) => [res.invoice, ...prev]);
       }
 
-      const verb = action === 'copied' ? 'Invoice text copied!' : 'PDF invoice saved!';
-      setNotice(
-        res.keptAlwaysCount > 0
-          ? `${verb} Saved to Recent Grocery Lists for today, cleared ${res.removedCount} one-time item(s), and kept ${res.keptAlwaysCount} ★ Always item(s).`
-          : `${verb} Saved to Recent Grocery Lists for today and cleared ${res.removedCount} item(s) from the table.`,
-      );
+      setNotice(action === 'copied' ? 'Copied & saved to Recent' : 'Saved to Recent');
     } catch (err) {
       setItems(backup);
-      setError(err instanceof ApiError ? err.message : 'Failed to save invoice and clear list.');
+      setError(err instanceof ApiError ? err.message : 'Save failed.');
     }
   };
 
@@ -340,7 +307,7 @@ export function GroceryListPage() {
       '==============================',
       '   BALINTAWAK GROCERY INVOICE',
       `   ${nowManila}`,
-      user?.fullName ? `   Prepared by: ${user.fullName}` : '',
+      user?.fullName ? `   ${user.fullName}` : '',
       '------------------------------',
       ...sorted.map((it, idx) => {
         const mark = it.isBought ? '[x]' : '[ ]';
@@ -348,10 +315,9 @@ export function GroceryListPage() {
         return `${idx + 1}. ${mark} ${it.name}${noteStr} - ${formatPHP(it.budgetAmount)}`;
       }),
       '------------------------------',
-      `Items: ${sorted.length}`,
-      `Ingredients Subtotal: ${formatPHP(budgetStats.ingredientsTotal)}`,
-      fareAmount > 0 ? `Fare (Pamasahe): ${formatPHP(fareAmount)}` : '',
-      `TOTAL BUDGET: ${formatPHP(budgetStats.grandTotal)}`,
+      `Subtotal: ${formatPHP(budgetStats.ingredientsTotal)}`,
+      fareAmount > 0 ? `Fare: ${formatPHP(fareAmount)}` : '',
+      `TOTAL: ${formatPHP(budgetStats.grandTotal)}`,
       '==============================',
     ].filter(Boolean);
 
@@ -382,11 +348,10 @@ export function GroceryListPage() {
         body: { isBought: nextBought },
       });
       setItems((prev) => prev.map((it) => (it.id === item.id ? updated : it)));
-    } catch (err) {
+    } catch {
       setItems((prev) =>
         prev.map((it) => (it.id === item.id ? { ...it, isBought: item.isBought } : it)),
       );
-      setError(err instanceof ApiError ? err.message : 'Failed to update item status.');
     }
   };
 
@@ -394,9 +359,7 @@ export function GroceryListPage() {
     if (!editTarget) return;
     const trimmedName = (values.name || '').trim();
     const parsedBudget = Number(values.budgetAmount);
-    if (!trimmedName || Number.isNaN(parsedBudget) || parsedBudget < 0) {
-      throw new Error('Please enter a valid ingredient name and budget.');
-    }
+    if (!trimmedName || Number.isNaN(parsedBudget) || parsedBudget < 0) return;
 
     const updated = await apiRequest<GroceryListItem>(`/grocery-list/${editTarget.id}`, {
       method: 'PATCH',
@@ -418,9 +381,8 @@ export function GroceryListPage() {
     setItems((prev) => prev.filter((it) => it.id !== targetId));
     try {
       await apiRequest(`/grocery-list/${targetId}`, { method: 'DELETE' });
-    } catch (err) {
+    } catch {
       setItems(backup);
-      setError(err instanceof ApiError ? err.message : 'Failed to delete item.');
     }
   };
 
@@ -432,9 +394,8 @@ export function GroceryListPage() {
     setHistoryInvoices((prev) => prev.filter((inv) => inv.id !== targetId));
     try {
       await apiRequest(`/grocery-list/history/${targetId}`, { method: 'DELETE' });
-    } catch (err) {
+    } catch {
       setHistoryInvoices(backup);
-      setError(err instanceof ApiError ? err.message : 'Failed to delete saved invoice.');
     }
   };
 
@@ -444,9 +405,8 @@ export function GroceryListPage() {
     setItems((prev) => prev.filter((it) => !it.isBought));
     try {
       await apiRequest('/grocery-list/clear-bought', { method: 'POST' });
-    } catch (err) {
+    } catch {
       setItems(backup);
-      setError(err instanceof ApiError ? err.message : 'Failed to clear bought items.');
     }
   };
 
@@ -455,9 +415,8 @@ export function GroceryListPage() {
     setItems((prev) => prev.map((it) => ({ ...it, isBought: false })));
     try {
       await apiRequest('/grocery-list/uncheck-all', { method: 'POST' });
-    } catch (err) {
+    } catch {
       setItems(backup);
-      setError(err instanceof ApiError ? err.message : 'Failed to uncheck items.');
     }
   };
 
@@ -466,68 +425,51 @@ export function GroceryListPage() {
   return (
     <>
       <div className={`space-y-6 ${isAnyReceiptOpen ? 'print:hidden' : ''}`}>
-        {/* Header & Top Page Tabs */}
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <h2 className="flex items-center gap-2 text-xl font-bold text-slate-900">
-              <ShoppingCart className="h-5 w-5 text-karinderya-600" />
-              Balintawak Grocery List
-            </h2>
-            <p className="text-sm text-slate-600">
-              List ingredients &amp; fare, make a PDF invoice, and view saved lists for the day.
-            </p>
-          </div>
+        {/* Header */}
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h1 className="text-xl font-bold tracking-tight text-ink">Balintawak Grocery</h1>
 
-          <div className="inline-flex rounded-xl border border-slate-200 bg-white p-1 shadow-sm">
+          <div className="inline-flex rounded-lg border border-line bg-surface-subtle p-0.5">
             <button
               type="button"
               onClick={() => setPageTab('ACTIVE')}
-              className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold transition-colors ${
+              className={`rounded-md px-3.5 py-1.5 text-xs font-semibold transition-colors duration-150 ${
                 pageTab === 'ACTIVE'
-                  ? 'bg-slate-900 text-white'
-                  : 'text-slate-600 hover:bg-slate-100'
+                  ? 'bg-white text-ink shadow-[0_1px_2px_rgba(0,0,0,0.06)]'
+                  : 'text-ink-muted hover:text-ink'
               }`}
             >
-              <ShoppingCart className="h-3.5 w-3.5" />
-              Active List ({items.length})
+              List ({items.length})
             </button>
             <button
               type="button"
               onClick={() => setPageTab('RECENT')}
-              className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold transition-colors ${
+              className={`rounded-md px-3.5 py-1.5 text-xs font-semibold transition-colors duration-150 ${
                 pageTab === 'RECENT'
-                  ? 'bg-slate-900 text-white'
-                  : 'text-slate-600 hover:bg-slate-100'
+                  ? 'bg-white text-ink shadow-[0_1px_2px_rgba(0,0,0,0.06)]'
+                  : 'text-ink-muted hover:text-ink'
               }`}
             >
-              <History className="h-3.5 w-3.5" />
-              Recent Grocery Lists ({historyInvoices.length})
+              Recent ({historyInvoices.length})
             </button>
           </div>
         </div>
 
         {error && (
-          <div
-            role="alert"
-            className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800"
-          >
+          <div role="alert" className="rounded-lg border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-sm text-rose-800">
             {error}
           </div>
         )}
-
         {notice && (
-          <div
-            role="status"
-            className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800"
-          >
+          <div role="status" className="flex items-center justify-between gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-sm text-emerald-800">
             <span>{notice}</span>
             {pageTab === 'ACTIVE' && (
               <button
                 type="button"
                 onClick={() => setPageTab('RECENT')}
-                className="rounded-lg bg-emerald-700 px-3 py-1 text-xs font-semibold text-white hover:bg-emerald-800"
+                className="text-xs font-semibold underline"
               >
-                View Recent Grocery Lists
+                Open Recent
               </button>
             )}
           </div>
@@ -535,131 +477,84 @@ export function GroceryListPage() {
 
         {pageTab === 'ACTIVE' ? (
           <>
-            {/* Automatic Budgeting Summary Cards */}
-            <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-              <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-                <p className="text-xs font-semibold uppercase text-slate-500">
-                  Total Market Budget
-                </p>
-                <p className="mt-1 text-2xl font-bold text-slate-900">
+            {/* Single Ruled Budget Strip */}
+            <section className="grid grid-cols-2 divide-y divide-line overflow-hidden rounded-xl border border-line bg-white lg:grid-cols-4 lg:divide-x lg:divide-y-0">
+              <div className="p-4">
+                <p className="text-xs font-medium text-ink-muted">Total Budget</p>
+                <p className="mt-1 text-2xl font-bold text-ink tabular-nums">
                   {formatPHP(budgetStats.grandTotal)}
                 </p>
-                <p className="mt-1 text-xs text-slate-500">
-                  Ingredients {formatPHP(budgetStats.ingredientsTotal)} + Fare{' '}
-                  {formatPHP(budgetStats.fareTotal)}
-                </p>
               </div>
-
-              <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-                <p className="text-xs font-semibold uppercase text-slate-500">
-                  Remaining Ingredients
-                </p>
-                <p className="mt-1 text-2xl font-bold text-amber-700">
+              <div className="border-l border-line p-4 lg:border-l-0">
+                <p className="text-xs font-medium text-ink-muted">To Buy</p>
+                <p className="mt-1 text-2xl font-bold text-amber-700 tabular-nums">
                   {formatPHP(budgetStats.remainingBudget)}
                 </p>
-                <p className="mt-1 text-xs text-slate-500">
-                  {budgetStats.remainingCount} item{budgetStats.remainingCount === 1 ? '' : 's'}{' '}
-                  left to buy
-                </p>
               </div>
-
-              <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-                <p className="text-xs font-semibold uppercase text-slate-500">Already Bought</p>
-                <p className="mt-1 text-2xl font-bold text-emerald-700">
+              <div className="p-4">
+                <p className="text-xs font-medium text-ink-muted">Bought</p>
+                <p className="mt-1 text-2xl font-bold text-emerald-700 tabular-nums">
                   {formatPHP(budgetStats.boughtTotal)}
                 </p>
-                <p className="mt-1 text-xs text-slate-500">
-                  {budgetStats.boughtCount} of {budgetStats.totalItems} checked
-                </p>
               </div>
-
-              {cashPoolBalance !== null && cashDifference !== null && (
-                <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-                  <p className="flex items-center gap-1.5 text-xs font-semibold uppercase text-slate-500">
-                    <Wallet className="h-3.5 w-3.5" />
-                    Shared Cash Pool
-                  </p>
-                  <p className="mt-1 text-2xl font-bold text-slate-900">
-                    {formatPHP(cashPoolBalance)}
-                  </p>
+              <div className="border-l border-line p-4 lg:border-l-0">
+                <p className="text-xs font-medium text-ink-muted">Cash Pool</p>
+                <p className="mt-1 text-2xl font-bold text-ink tabular-nums">
+                  {cashPoolBalance !== null ? formatPHP(cashPoolBalance) : '—'}
+                </p>
+                {cashDifference !== null && (
                   <p
-                    className={`mt-1 text-xs font-medium ${
+                    className={`mt-0.5 text-xs font-medium tabular-nums ${
                       cashDifference >= 0 ? 'text-emerald-700' : 'text-rose-700'
                     }`}
                   >
                     {cashDifference >= 0
-                      ? `${formatPHP(cashDifference)} left after market`
-                      : `Short by ${formatPHP(Math.abs(cashDifference))}`}
+                      ? `+${formatPHP(cashDifference)} left`
+                      : `-${formatPHP(Math.abs(cashDifference))} short`}
                   </p>
-                </div>
-              )}
+                )}
+              </div>
             </section>
 
-            {/* Fare Section + Always in the List Button Section */}
+            {/* Fare + Always Staples */}
             <section className="grid gap-4 lg:grid-cols-12">
-              {/* Fare (Pamasahe) Card */}
-              <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm lg:col-span-4">
-                <div className="flex items-center gap-2">
-                  <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-amber-100 text-amber-700">
-                    <Bus className="h-4 w-4" />
-                  </div>
-                  <div>
-                    <h3 className="text-sm font-semibold text-slate-900">Fare (Pamasahe)</h3>
-                    <p className="text-xs text-slate-500">Added automatically to invoice total</p>
-                  </div>
-                </div>
-                <div className="mt-3">
-                  <label className="block text-xs font-semibold text-slate-700">
-                    Balintawak Roundtrip Fare (₱)
-                  </label>
-                  <input
-                    type="number"
-                    min="0"
-                    step="0.01"
-                    inputMode="decimal"
-                    placeholder="e.g., 150"
-                    value={fareInput}
-                    onChange={(e) => handleFareChange(e.target.value)}
-                    className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm font-semibold text-slate-900"
-                  />
-                </div>
+              <div className="rounded-xl border border-line bg-white p-4 lg:col-span-3">
+                <label className="block text-xs font-medium text-ink-muted">Fare (₱)</label>
+                <input
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  inputMode="decimal"
+                  placeholder="0"
+                  value={fareInput}
+                  onChange={(e) => handleFareChange(e.target.value)}
+                  className="mt-1.5 w-full rounded-lg border border-line-strong bg-white px-3 py-2 text-base font-semibold text-ink tabular-nums focus:border-ink focus:outline-none"
+                />
               </div>
 
-              {/* Always in the List Button Section */}
-              <div className="rounded-2xl border border-indigo-200/80 bg-indigo-50/40 p-4 shadow-sm lg:col-span-8">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex items-center gap-2">
-                    <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-indigo-100 text-indigo-700">
-                      <Star className="h-4 w-4" />
-                    </div>
-                    <div>
-                      <h3 className="text-sm font-semibold text-slate-900">Always in the List</h3>
-                      <p className="text-xs text-slate-600">
-                        Stays automatically after you make a PDF invoice or copy text
-                      </p>
-                    </div>
-                  </div>
+              <div className="rounded-xl border border-line bg-surface-subtle p-4 lg:col-span-9">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-semibold text-ink">Always in List</span>
                   <button
                     type="button"
                     onClick={() => setAddAlwaysModalOpen(true)}
-                    className="inline-flex items-center gap-1 rounded-xl bg-indigo-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-indigo-700"
+                    className="inline-flex items-center gap-1 text-xs font-semibold text-ink hover:underline"
                   >
                     <Plus className="h-3.5 w-3.5" />
-                    Add Always Item
+                    Add
                   </button>
                 </div>
 
-                <div className="mt-3 flex flex-wrap gap-2">
+                <div className="mt-2.5 flex flex-wrap gap-1.5">
                   {alwaysItems.map((item) => (
                     <button
                       key={item.id}
                       type="button"
                       onClick={() => setEditTarget(item)}
-                      title="Tap to edit budget"
-                      className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-3 py-1.5 text-xs font-semibold text-white shadow-sm hover:bg-indigo-700"
+                      className="inline-flex items-center gap-1.5 rounded-lg bg-ink px-2.5 py-1.5 text-xs font-medium text-white hover:bg-ink/90"
                     >
-                      <span>★ {item.name}</span>
-                      <span className="rounded-md bg-indigo-500/80 px-1.5 py-0.5 text-[11px] tabular-nums">
+                      <span>{item.name}</span>
+                      <span className="text-white/75 tabular-nums">
                         {formatPHP(item.budgetAmount)}
                       </span>
                     </button>
@@ -670,9 +565,9 @@ export function GroceryListPage() {
                       key={staple}
                       type="button"
                       onClick={() => setQuickAddStaple(staple)}
-                      className="inline-flex items-center gap-1 rounded-xl border border-dashed border-indigo-300 bg-white px-3 py-1.5 text-xs font-semibold text-indigo-700 hover:bg-indigo-50"
+                      className="inline-flex items-center gap-1 rounded-lg border border-dashed border-line-strong bg-white px-2.5 py-1.5 text-xs font-medium text-ink hover:border-ink"
                     >
-                      <Plus className="h-3.5 w-3.5" />
+                      <Plus className="h-3 w-3" />
                       {staple}
                     </button>
                   ))}
@@ -680,95 +575,81 @@ export function GroceryListPage() {
               </div>
             </section>
 
-            {/* Quick-Add Ingredient Form */}
+            {/* Quick-Add Row */}
             <form
               onSubmit={(e) => void handleAdd(e)}
-              className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"
+              className="rounded-xl border border-line bg-white p-4"
             >
-              <h3 className="text-sm font-semibold text-slate-900">Add Ingredient to Buy</h3>
-              <div className="mt-3 grid gap-3 sm:grid-cols-12">
-                <div className="sm:col-span-5">
-                  <label className="block text-xs font-semibold text-slate-700">
-                    Ingredient Name
-                  </label>
-                  <input
-                    ref={nameInputRef}
-                    type="text"
-                    required
-                    placeholder="e.g., Baboy, Sibuyas, Bawang, Kamatis"
-                    value={name}
-                    onChange={(e) => setName(e.target.value)}
-                    className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm"
-                  />
-                </div>
-                <div className="sm:col-span-3">
-                  <label className="block text-xs font-semibold text-slate-700">Budget (₱)</label>
-                  <input
-                    type="number"
-                    required
-                    min="0"
-                    step="0.01"
-                    inputMode="decimal"
-                    placeholder="e.g., 500"
-                    value={budgetAmount}
-                    onChange={(e) => setBudgetAmount(e.target.value)}
-                    className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm"
-                  />
-                </div>
-                <div className="sm:col-span-2">
-                  <label className="block text-xs font-semibold text-slate-700">
-                    Note (Optional)
-                  </label>
-                  <input
-                    type="text"
-                    placeholder="e.g., Liempo"
-                    value={notes}
-                    onChange={(e) => setNotes(e.target.value)}
-                    className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm"
-                  />
-                </div>
-                <div className="flex items-end sm:col-span-2">
-                  <button
-                    type="submit"
-                    disabled={submitting}
-                    className="flex w-full items-center justify-center gap-1.5 rounded-xl bg-karinderya-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-karinderya-700 disabled:opacity-50"
-                  >
-                    <Plus className="h-4 w-4" />
-                    Add
-                  </button>
-                </div>
+              <div className="grid gap-2.5 sm:grid-cols-12">
+                <input
+                  ref={nameInputRef}
+                  type="text"
+                  required
+                  placeholder="Ingredient (e.g. Baboy, Sibuyas)"
+                  aria-label="Ingredient name"
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  className="rounded-lg border border-line-strong px-3 py-2 text-sm text-ink placeholder:text-ink-subtle focus:border-ink focus:outline-none sm:col-span-5"
+                />
+                <input
+                  type="number"
+                  required
+                  min="0"
+                  step="0.01"
+                  inputMode="decimal"
+                  placeholder="Budget (₱)"
+                  aria-label="Budget"
+                  value={budgetAmount}
+                  onChange={(e) => setBudgetAmount(e.target.value)}
+                  className="rounded-lg border border-line-strong px-3 py-2 text-sm text-ink placeholder:text-ink-subtle focus:border-ink focus:outline-none sm:col-span-3"
+                />
+                <input
+                  type="text"
+                  placeholder="Note"
+                  aria-label="Note"
+                  value={notes}
+                  onChange={(e) => setNotes(e.target.value)}
+                  className="rounded-lg border border-line-strong px-3 py-2 text-sm text-ink placeholder:text-ink-subtle focus:border-ink focus:outline-none sm:col-span-2"
+                />
+                <button
+                  type="submit"
+                  disabled={submitting}
+                  className="inline-flex items-center justify-center gap-1 rounded-lg bg-ink px-4 py-2 text-sm font-semibold text-white hover:bg-ink/90 disabled:opacity-50 sm:col-span-2"
+                >
+                  <Plus className="h-4 w-4" />
+                  Add
+                </button>
               </div>
-              <label className="mt-3 inline-flex items-center gap-2 text-xs font-medium text-slate-700">
+              <label className="mt-2.5 inline-flex items-center gap-2 text-xs text-ink-muted">
                 <input
                   type="checkbox"
                   checked={isAlwaysNew}
                   onChange={(e) => setIsAlwaysNew(e.target.checked)}
-                  className="h-4 w-4 rounded border-slate-300"
+                  className="h-3.5 w-3.5 rounded border-line-strong"
                 />
-                Always in list (stays after PDF invoice — e.g., Lumpia Wrapper, Gulaman, Intense
-                Sugar, Pork Giniling)
+                Always in list
               </label>
             </form>
 
-            {/* Filter Tabs & Quick Utilities */}
+            {/* Filter & Utilities */}
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex flex-wrap items-center gap-2">
+              <div className="inline-flex rounded-lg border border-line bg-surface-subtle p-0.5">
                 {(
                   [
                     ['ALL', `All (${budgetStats.totalItems})`],
                     ['TO_BUY', `To Buy (${budgetStats.remainingCount})`],
                     ['BOUGHT', `Bought (${budgetStats.boughtCount})`],
-                    ['ALWAYS', `★ Always (${budgetStats.alwaysCount})`],
+                    ['ALWAYS', `Always (${budgetStats.alwaysCount})`],
                   ] as const
                 ).map(([key, label]) => (
                   <button
                     key={key}
                     type="button"
                     onClick={() => setFilter(key)}
-                    className={`rounded-xl px-3.5 py-2 text-xs font-semibold transition-colors ${
+                    className={`rounded-md px-2.5 py-1 text-xs font-semibold transition-colors duration-150 ${
                       filter === key
-                        ? 'bg-slate-900 text-white'
-                        : 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+                        ? 'bg-white text-ink shadow-[0_1px_2px_rgba(0,0,0,0.06)]'
+                        : 'text-ink-muted hover:text-ink'
                     }`}
                   >
                     {label}
@@ -777,54 +658,41 @@ export function GroceryListPage() {
               </div>
 
               {budgetStats.boughtCount > 0 && (
-                <div className="flex flex-wrap gap-2">
+                <div className="flex gap-1.5">
                   <button
                     type="button"
                     onClick={() => void handleUncheckAll()}
-                    className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                    className="inline-flex items-center gap-1 rounded-lg border border-line bg-white px-2.5 py-1.5 text-xs font-medium text-ink-muted hover:text-ink"
                   >
-                    <RotateCcw className="h-3.5 w-3.5" />
-                    Uncheck All
+                    <RotateCcw className="h-3 w-3" />
+                    Uncheck
                   </button>
                   <button
                     type="button"
                     onClick={() => setConfirmClearBought(true)}
-                    className="inline-flex items-center gap-1.5 rounded-xl border border-rose-200 bg-rose-50 px-3 py-1.5 text-xs font-semibold text-rose-700 hover:bg-rose-100"
+                    className="inline-flex items-center gap-1 rounded-lg border border-line bg-white px-2.5 py-1.5 text-xs font-medium text-rose-700 hover:bg-rose-50"
                   >
-                    <Trash2 className="h-3.5 w-3.5" />
-                    Clear Bought ({budgetStats.boughtCount})
+                    Clear Bought
                   </button>
                 </div>
               )}
             </div>
 
-            {/* Active Grocery Table + Bottom Make PDF Invoice Section */}
+            {/* Active Table + Bottom PDF Invoice Bar */}
             {loading ? (
-              <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-500">
-                Loading grocery list…
-              </div>
+              <div className="h-40 animate-pulse rounded-xl bg-surface-subtle" />
             ) : visibleItems.length === 0 ? (
-              <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-10 text-center">
-                <ShoppingCart className="mx-auto h-8 w-8 text-slate-300" />
-                <p className="mt-2 text-sm font-medium text-slate-700">
-                  {items.length === 0
-                    ? 'Your Balintawak grocery table is empty.'
-                    : 'No ingredients match this filter.'}
-                </p>
-                <p className="mt-1 text-xs text-slate-500">
-                  {items.length === 0
-                    ? 'Add ingredients above, or view your saved lists in the Recent Grocery Lists tab.'
-                    : 'Switch tabs to view your other items.'}
-                </p>
+              <div className="rounded-xl border border-line bg-surface-subtle p-8 text-center text-sm text-ink-muted">
+                List is empty
               </div>
             ) : (
-              <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-                <ul className="divide-y divide-slate-100">
+              <div className="overflow-hidden rounded-xl border border-line bg-white">
+                <ul className="divide-y divide-line">
                   {visibleItems.map((item) => (
                     <li
                       key={item.id}
-                      className={`flex items-center justify-between gap-3 px-4 py-3.5 transition-colors ${
-                        item.isBought ? 'bg-emerald-50/50' : 'hover:bg-slate-50/70'
+                      className={`flex items-center justify-between gap-2 px-4 py-3 transition-colors duration-150 ${
+                        item.isBought ? 'bg-surface-subtle/70' : 'hover:bg-surface-subtle/40'
                       }`}
                     >
                       <button
@@ -833,44 +701,42 @@ export function GroceryListPage() {
                         className="flex min-w-0 flex-1 items-center gap-3 text-left"
                       >
                         {item.isBought ? (
-                          <CheckCircle2 className="h-6 w-6 shrink-0 text-emerald-600" />
+                          <CheckCircle2 className="h-5 w-5 shrink-0 text-emerald-600" />
                         ) : (
-                          <Circle className="h-6 w-6 shrink-0 text-slate-300" />
+                          <Circle className="h-5 w-5 shrink-0 text-line-strong" />
                         )}
                         <div className="min-w-0">
                           <p
-                            className={`truncate text-sm font-semibold ${
-                              item.isBought ? 'text-slate-400 line-through' : 'text-slate-900'
+                            className={`truncate text-sm font-medium ${
+                              item.isBought ? 'text-ink-subtle line-through' : 'text-ink'
                             }`}
                           >
                             {item.name}
                           </p>
                           {item.notes && (
-                            <p className="truncate text-xs text-slate-500">{item.notes}</p>
+                            <p className="truncate text-xs text-ink-muted">{item.notes}</p>
                           )}
                         </div>
                       </button>
 
-                      <div className="flex shrink-0 items-center gap-1.5 sm:gap-2.5">
+                      <div className="flex shrink-0 items-center gap-1.5">
                         <button
                           type="button"
                           onClick={() => void handleToggleAlways(item)}
-                          title={
+                          aria-label="Toggle always in list"
+                          className={`rounded-md p-1.5 transition-colors duration-150 ${
                             item.isAlwaysInList
-                              ? 'Always in list — stays after PDF invoice'
-                              : 'Mark as Always in list so it stays after PDF invoice'
-                          }
-                          className={`rounded-lg px-2 py-1 text-[11px] font-semibold transition-colors ${
-                            item.isAlwaysInList
-                              ? 'bg-indigo-100 text-indigo-800 hover:bg-indigo-200'
-                              : 'border border-slate-200 bg-white text-slate-500 hover:bg-slate-100 hover:text-slate-700'
+                              ? 'text-karinderya-600'
+                              : 'text-ink-subtle hover:text-ink'
                           }`}
                         >
-                          {item.isAlwaysInList ? '★ Always' : '☆ Always?'}
+                          <Star
+                            className={`h-3.5 w-3.5 ${item.isAlwaysInList ? 'fill-current' : ''}`}
+                          />
                         </button>
                         <span
-                          className={`text-sm font-bold tabular-nums ${
-                            item.isBought ? 'text-emerald-700 line-through' : 'text-slate-900'
+                          className={`min-w-[4.5rem] text-right text-sm font-semibold tabular-nums ${
+                            item.isBought ? 'text-ink-subtle line-through' : 'text-ink'
                           }`}
                         >
                           {formatPHP(item.budgetAmount)}
@@ -878,86 +744,70 @@ export function GroceryListPage() {
                         <button
                           type="button"
                           onClick={() => setEditTarget(item)}
-                          className="rounded-lg p-2 text-slate-500 hover:bg-slate-100 hover:text-slate-900"
                           aria-label={`Edit ${item.name}`}
+                          className="rounded-md p-1.5 text-ink-subtle hover:text-ink"
                         >
-                          <Pencil className="h-4 w-4" />
+                          <Pencil className="h-3.5 w-3.5" />
                         </button>
                         <button
                           type="button"
                           onClick={() => setDeleteTarget(item)}
-                          className="rounded-lg p-2 text-slate-500 hover:bg-rose-50 hover:text-rose-700"
                           aria-label={`Delete ${item.name}`}
+                          className="rounded-md p-1.5 text-ink-subtle hover:text-rose-700"
                         >
-                          <Trash2 className="h-4 w-4" />
+                          <Trash2 className="h-3.5 w-3.5" />
                         </button>
                       </div>
                     </li>
                   ))}
                 </ul>
 
-                {/* Automatic Running Total Footer */}
-                <div className="space-y-1 border-t border-slate-200 bg-slate-50 px-4 py-3 text-sm">
-                  <div className="flex items-center justify-between text-xs text-slate-600">
-                    <span>Ingredients Subtotal</span>
-                    <span className="font-semibold tabular-nums">
+                <div className="space-y-1 border-t border-line bg-surface-subtle px-4 py-3 text-xs">
+                  <div className="flex justify-between text-ink-muted">
+                    <span>Ingredients</span>
+                    <span className="font-medium text-ink tabular-nums">
                       {formatPHP(budgetStats.ingredientsTotal)}
                     </span>
                   </div>
-                  <div className="flex items-center justify-between text-xs text-slate-600">
-                    <span>Fare (Pamasahe)</span>
-                    <span className="font-semibold tabular-nums">
+                  <div className="flex justify-between text-ink-muted">
+                    <span>Fare</span>
+                    <span className="font-medium text-ink tabular-nums">
                       {formatPHP(budgetStats.fareTotal)}
                     </span>
                   </div>
-                  <div className="flex items-center justify-between border-t border-slate-200 pt-1.5 font-bold text-slate-900">
-                    <span>Total Market Budget</span>
+                  <div className="flex justify-between border-t border-line pt-1.5 text-sm font-bold text-ink">
+                    <span>Total</span>
                     <span className="tabular-nums">{formatPHP(budgetStats.grandTotal)}</span>
                   </div>
                 </div>
 
-                {/* Bottom Action Section: Make PDF Invoice / Copy Text */}
-                <div className="flex flex-col gap-2 border-t border-slate-200 bg-white px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between">
-                  <p className="text-xs text-slate-500">
-                    Saves this list to <strong>Recent Grocery Lists</strong> for today and clears
-                    one-time items from the table.
-                  </p>
-                  <div className="flex flex-wrap gap-2">
-                    <button
-                      type="button"
-                      onClick={() => void handleQuickCopyBottom()}
-                      className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
-                    >
-                      <Copy className="h-4 w-4" />
-                      Copy Text Invoice
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setReceiptOpen(true)}
-                      className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-slate-900 px-4 py-2.5 text-xs font-semibold text-white shadow-sm hover:bg-slate-800"
-                    >
-                      <FileDown className="h-4 w-4" />
-                      Make PDF Invoice
-                    </button>
-                  </div>
+                {/* Bottom Action Section */}
+                <div className="flex flex-wrap items-center justify-end gap-2 border-t border-line bg-white px-4 py-3">
+                  <button
+                    type="button"
+                    onClick={() => void handleQuickCopyBottom()}
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-line-strong bg-white px-3.5 py-2 text-xs font-semibold text-ink hover:bg-surface-subtle"
+                  >
+                    <Copy className="h-3.5 w-3.5" />
+                    Copy Text
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setReceiptOpen(true)}
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-ink px-4 py-2 text-xs font-semibold text-white hover:bg-ink/90"
+                  >
+                    <FileDown className="h-3.5 w-3.5" />
+                    Make PDF Invoice
+                  </button>
                 </div>
               </div>
             )}
           </>
         ) : (
-          /* RECENT GROCERY LISTS TAB */
+          /* Recent Grocery Lists Tab */
           <section className="space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-              <div>
-                <h3 className="text-sm font-semibold text-slate-900">
-                  Saved Grocery Invoices{' '}
-                  {showAllHistoryDates ? '(All Dates)' : `(${historyDateFilter})`}
-                </h3>
-                <p className="text-xs text-slate-500">
-                  Every list you turn into a PDF or copy is automatically saved here by date.
-                </p>
-              </div>
-              <div className="flex flex-wrap items-center gap-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
                 <input
                   type="date"
                   value={historyDateFilter}
@@ -965,8 +815,8 @@ export function GroceryListPage() {
                     setHistoryDateFilter(e.target.value);
                     setShowAllHistoryDates(false);
                   }}
-                  className="rounded-xl border border-slate-300 px-3 py-2 text-xs font-medium text-slate-800"
-                  aria-label="Filter recent grocery lists by date"
+                  aria-label="Date"
+                  className="rounded-lg border border-line bg-white px-2.5 py-1.5 text-xs text-ink"
                 />
                 <button
                   type="button"
@@ -974,10 +824,10 @@ export function GroceryListPage() {
                     setHistoryDateFilter(todayManila);
                     setShowAllHistoryDates(false);
                   }}
-                  className={`rounded-xl px-3 py-2 text-xs font-semibold ${
+                  className={`rounded-lg px-3 py-1.5 text-xs font-semibold ${
                     !showAllHistoryDates && historyDateFilter === todayManila
-                      ? 'bg-slate-900 text-white'
-                      : 'border border-slate-300 bg-white text-slate-700 hover:bg-slate-50'
+                      ? 'bg-ink text-white'
+                      : 'border border-line bg-white text-ink-muted hover:text-ink'
                   }`}
                 >
                   Today
@@ -985,110 +835,73 @@ export function GroceryListPage() {
                 <button
                   type="button"
                   onClick={() => setShowAllHistoryDates(true)}
-                  className={`rounded-xl px-3 py-2 text-xs font-semibold ${
+                  className={`rounded-lg px-3 py-1.5 text-xs font-semibold ${
                     showAllHistoryDates
-                      ? 'bg-slate-900 text-white'
-                      : 'border border-slate-300 bg-white text-slate-700 hover:bg-slate-50'
+                      ? 'bg-ink text-white'
+                      : 'border border-line bg-white text-ink-muted hover:text-ink'
                   }`}
                 >
-                  All Dates
+                  All
                 </button>
               </div>
             </div>
 
             {historyInvoices.length === 0 ? (
-              <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-10 text-center">
-                <History className="mx-auto h-8 w-8 text-slate-300" />
-                <p className="mt-2 text-sm font-medium text-slate-700">
-                  No saved grocery invoices{' '}
-                  {showAllHistoryDates ? 'yet.' : `for ${historyDateFilter}.`}
-                </p>
-                <p className="mt-1 text-xs text-slate-500">
-                  Go to <strong>Active List</strong> and click <strong>Make PDF Invoice</strong> or{' '}
-                  <strong>Copy Text Invoice</strong> at the bottom of the table to save one.
-                </p>
+              <div className="rounded-xl border border-line bg-surface-subtle p-8 text-center text-sm text-ink-muted">
+                No saved lists
               </div>
             ) : (
-              <div className="space-y-4">
+              <div className="space-y-3">
                 {historyInvoices.map((inv) => (
-                  <article
-                    key={inv.id}
-                    className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm"
-                  >
-                    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 bg-slate-50/80 px-4 py-3">
-                      <div>
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span className="text-sm font-bold text-slate-900">
-                            {inv.invoiceDate}
-                          </span>
-                          <span className="rounded-md bg-slate-200 px-2 py-0.5 text-[11px] font-semibold text-slate-700">
-                            {inv.outputType === 'PDF' ? 'PDF Invoice' : 'Copied Text'}
-                          </span>
-                          <span className="text-xs text-slate-500">
-                            {formatManilaDateTime(inv.createdAt)}
-                          </span>
-                        </div>
-                        {inv.preparedByName && (
-                          <p className="mt-0.5 text-xs text-slate-500">
-                            Prepared by: {inv.preparedByName} · {inv.itemCount} item
-                            {inv.itemCount === 1 ? '' : 's'}
-                          </p>
-                        )}
+                  <article key={inv.id} className="overflow-hidden rounded-xl border border-line bg-white">
+                    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line bg-surface-subtle px-4 py-2.5">
+                      <div className="flex items-center gap-2 text-xs">
+                        <span className="font-semibold text-ink">{inv.invoiceDate}</span>
+                        <span className="text-ink-muted">
+                          {formatManilaDateTime(inv.createdAt)}
+                        </span>
                       </div>
-
-                      <div className="flex items-center gap-2">
+                      <div className="flex items-center gap-1.5">
                         <button
                           type="button"
                           onClick={() => setViewingSavedInvoice(inv)}
-                          className="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-slate-800"
+                          className="rounded-md bg-ink px-2.5 py-1 text-xs font-semibold text-white hover:bg-ink/90"
                         >
-                          <ReceiptText className="h-3.5 w-3.5" />
-                          Open / Re-print PDF
+                          PDF
                         </button>
                         <button
                           type="button"
                           onClick={() => setDeleteInvoiceTarget(inv)}
-                          className="rounded-lg p-1.5 text-slate-500 hover:bg-rose-50 hover:text-rose-700"
-                          aria-label="Delete saved invoice"
+                          aria-label="Delete invoice"
+                          className="rounded-md p-1 text-ink-subtle hover:text-rose-700"
                         >
-                          <Trash2 className="h-4 w-4" />
+                          <Trash2 className="h-3.5 w-3.5" />
                         </button>
                       </div>
                     </div>
 
-                    <ul className="divide-y divide-slate-100 px-4 py-2">
+                    <ul className="divide-y divide-line px-4 py-1">
                       {inv.items.map((item, idx) => (
                         <li
                           key={`${inv.id}-${idx}`}
-                          className="flex items-center justify-between gap-2 py-2 text-xs"
+                          className="flex items-center justify-between py-2 text-xs"
                         >
-                          <div className="min-w-0">
-                            <span className="font-semibold text-slate-800">
-                              {idx + 1}. {item.name}
-                            </span>
-                            {item.isAlwaysInList && (
-                              <span className="ml-2 rounded bg-indigo-100 px-1.5 py-0.5 text-[10px] font-semibold text-indigo-800">
-                                ★ Always
-                              </span>
-                            )}
-                            {item.notes && (
-                              <span className="ml-2 text-slate-500">({item.notes})</span>
-                            )}
-                          </div>
-                          <span className="shrink-0 font-bold tabular-nums text-slate-900">
+                          <span className="font-medium text-ink">
+                            {idx + 1}. {item.name}
+                          </span>
+                          <span className="font-semibold text-ink tabular-nums">
                             {formatPHP(item.budgetAmount)}
                           </span>
                         </li>
                       ))}
                     </ul>
 
-                    <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 bg-slate-50 px-4 py-2.5 text-xs">
-                      <span className="text-slate-600">
-                        Ingredients: <strong>{formatPHP(inv.ingredientsSubtotal)}</strong> · Fare:{' '}
-                        <strong>{formatPHP(inv.fareAmount)}</strong>
+                    <div className="flex items-center justify-between border-t border-line bg-surface-subtle px-4 py-2 text-xs">
+                      <span className="text-ink-muted">
+                        Fare {formatPHP(inv.fareAmount)}
                       </span>
-                      <span className="text-sm font-bold text-slate-900 tabular-nums">
-                        Total: {formatPHP(inv.totalBudget)}
+                      <span className="text-sm font-bold text-ink tabular-nums">
+                        {formatPHP(inv.totalBudget)}
                       </span>
                     </div>
                   </article>
@@ -1098,18 +911,16 @@ export function GroceryListPage() {
           </section>
         )}
 
-        {/* Quick-Add Always Staple Modal */}
         <ActionModal
           open={Boolean(quickAddStaple)}
-          title={quickAddStaple ? `Add "${quickAddStaple}" to Always List` : ''}
-          description="Enter your usual Balintawak budget for this staple. It will stay in your list automatically after PDF/copy."
-          confirmLabel="Add to Always List"
+          title={quickAddStaple ?? 'Add Staple'}
+          confirmLabel="Add"
           fields={[
             {
               name: 'budgetAmount',
               label: 'Budget (₱)',
               type: 'number',
-              placeholder: 'e.g., 200',
+              placeholder: '200',
               min: '0',
               step: '0.01',
               required: true,
@@ -1119,52 +930,35 @@ export function GroceryListPage() {
           onConfirm={handleQuickAddStapleConfirm}
         />
 
-        {/* Add Custom Always Item Modal */}
         <ActionModal
           open={addAlwaysModalOpen}
-          title="Add Always-in-List Item"
-          description="This item will stay in your Balintawak list automatically after you make a PDF invoice or copy text."
-          confirmLabel="Save Always Item"
+          title="Always in List"
+          confirmLabel="Save"
           fields={[
-            {
-              name: 'name',
-              label: 'Ingredient Name',
-              type: 'text',
-              placeholder: 'e.g., Lumpia Wrapper, Cooking Oil',
-              required: true,
-            },
+            { name: 'name', label: 'Ingredient', type: 'text', required: true },
             {
               name: 'budgetAmount',
               label: 'Budget (₱)',
               type: 'number',
-              placeholder: 'e.g., 250',
               min: '0',
               step: '0.01',
               required: true,
-            },
-            {
-              name: 'notes',
-              label: 'Note (Optional)',
-              type: 'text',
-              placeholder: 'e.g., Big pack',
             },
           ]}
           onCancel={() => setAddAlwaysModalOpen(false)}
           onConfirm={handleAddAlwaysModalConfirm}
         />
 
-        {/* Edit Item Modal */}
         <ActionModal
           open={Boolean(editTarget)}
-          title={editTarget ? `Edit — ${editTarget.name}` : ''}
-          description="Update the ingredient name, budget, or note."
-          confirmLabel="Save Changes"
+          title="Edit Item"
+          confirmLabel="Save"
           fields={
             editTarget
               ? [
                   {
                     name: 'name',
-                    label: 'Ingredient Name',
+                    label: 'Ingredient',
                     type: 'text',
                     defaultValue: editTarget.name,
                     required: true,
@@ -1180,7 +974,7 @@ export function GroceryListPage() {
                   },
                   {
                     name: 'notes',
-                    label: 'Note (Optional)',
+                    label: 'Note',
                     type: 'text',
                     defaultValue: editTarget.notes ?? '',
                   },
@@ -1191,49 +985,37 @@ export function GroceryListPage() {
           onConfirm={handleEditConfirm}
         />
 
-        {/* Delete Active Item Confirmation Modal */}
         <ActionModal
           open={Boolean(deleteTarget)}
-          title="Remove Ingredient?"
-          description={
-            deleteTarget
-              ? `Remove "${deleteTarget.name}" (${formatPHP(deleteTarget.budgetAmount)}) from your Balintawak grocery list?`
-              : ''
-          }
+          title="Remove Item"
+          description={deleteTarget ? `Remove "${deleteTarget.name}"?` : ''}
           confirmLabel="Remove"
           danger
           onCancel={() => setDeleteTarget(null)}
           onConfirm={handleDeleteConfirm}
         />
 
-        {/* Delete Saved Invoice Confirmation Modal */}
         <ActionModal
           open={Boolean(deleteInvoiceTarget)}
-          title="Delete Saved Grocery Invoice?"
-          description={
-            deleteInvoiceTarget
-              ? `Delete the saved invoice from ${deleteInvoiceTarget.invoiceDate} (${formatPHP(deleteInvoiceTarget.totalBudget)})?`
-              : ''
-          }
-          confirmLabel="Delete Invoice"
+          title="Delete Invoice"
+          description={deleteInvoiceTarget ? `Delete ${deleteInvoiceTarget.invoiceDate}?` : ''}
+          confirmLabel="Delete"
           danger
           onCancel={() => setDeleteInvoiceTarget(null)}
           onConfirm={handleDeleteInvoiceConfirm}
         />
 
-        {/* Clear Bought Confirmation Modal */}
         <ActionModal
           open={confirmClearBought}
-          title="Clear All Bought Items?"
-          description={`This will remove all ${budgetStats.boughtCount} checked item(s) from the list. Unchecked items will stay.`}
-          confirmLabel="Clear Bought"
+          title="Clear Bought"
+          description={`Remove ${budgetStats.boughtCount} bought item(s)?`}
+          confirmLabel="Clear"
           danger
           onCancel={() => setConfirmClearBought(false)}
           onConfirm={handleClearBought}
         />
       </div>
 
-      {/* Active List Printable & Shareable Invoice Modal */}
       <GroceryReceiptModal
         open={receiptOpen}
         items={items}
@@ -1244,7 +1026,6 @@ export function GroceryListPage() {
         onCompleteTrip={handleCompleteTrip}
       />
 
-      {/* Saved History Invoice Re-print Modal (read-only, does not clear active list) */}
       <GroceryReceiptModal
         open={Boolean(viewingSavedInvoice)}
         items={viewingSavedInvoice?.items ?? []}

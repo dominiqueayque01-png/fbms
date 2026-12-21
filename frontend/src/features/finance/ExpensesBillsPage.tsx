@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Receipt, CheckCircle2 } from 'lucide-react';
+import { Check } from 'lucide-react';
 import { ActionModal } from '../../components/ActionModal';
 import { ApiError, apiRequest } from '../../lib/api-client';
 import { formatPHP } from '../../lib/format';
@@ -112,36 +112,26 @@ export function ExpensesBillsPage() {
 
   return (
     <div className="space-y-8">
-      <div className="flex items-center gap-3">
-        <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-slate-900 text-white">
-          <Receipt className="h-5 w-5" />
-        </div>
-        <div>
-          <h2 className="text-xl font-bold text-slate-900">Expenses &amp; Configurable Bills</h2>
-          <p className="text-sm text-slate-600">
-            Shared bills and expenses are tagged as SHARED without forced arbitrary splits.
-          </p>
-        </div>
-      </div>
+      <h1 className="text-xl font-bold tracking-tight text-ink">Expenses &amp; Bills</h1>
 
       {error && (
-        <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">
+        <div role="alert" className="rounded-lg border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-sm text-rose-800">
           {error}
         </div>
       )}
       {successMsg && (
-        <div className="flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
-          <CheckCircle2 className="h-4 w-4 shrink-0" />
+        <div role="status" className="flex items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-sm text-emerald-800">
+          <Check className="h-4 w-4 shrink-0" />
           {successMsg}
         </div>
       )}
 
       {/* Expenses */}
       <section className="space-y-3">
-        <h3 className="text-base font-semibold text-slate-900">Record Paid Expense</h3>
+        <h2 className="text-sm font-semibold text-ink">Add Expense</h2>
         <form
           onSubmit={handleAddExpense}
-          className="grid gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:grid-cols-2 lg:grid-cols-5"
+          className="grid gap-2.5 rounded-xl border border-line bg-white p-4 sm:grid-cols-2 lg:grid-cols-5"
         >
           <select
             value={expScope}

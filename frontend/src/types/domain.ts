@@ -111,6 +111,7 @@ export interface MenuItem {
   availableForDate?: string | null;
   isAvailableToday?: boolean;
   isEverydayItem?: boolean;
+  imageUrl?: string | null;
   category: MenuCategory;
   servings: MenuItemServing[];
 }

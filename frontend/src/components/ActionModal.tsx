@@ -28,7 +28,7 @@ export function ActionModal({
   open,
   title,
   description,
-  confirmLabel = 'Confirm',
+  confirmLabel = 'Save',
   danger = false,
   fields = [],
   onCancel,
@@ -38,24 +38,14 @@ export function ActionModal({
   const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
-    if (open) {
-      const initial: Record<string, string> = {};
-      for (const f of fields) {
-        initial[f.name] = f.defaultValue ?? '';
-      }
-      setValues(initial);
-      setSubmitting(false);
-    }
-  }, [open, fields]);
-
-  useEffect(() => {
     if (!open) return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && !submitting) onCancel();
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [open, submitting, onCancel]);
+    const initial: Record<string, string> = {};
+    for (const f of fields) {
+      initial[f.name] = f.defaultValue ?? '';
+    }
+    setValues(initial);
+    setSubmitting(false);
+  }, [open, fields]);
 
   if (!open) return null;
 
@@ -71,42 +61,36 @@ export function ActionModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-[1px]"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/35 p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby="action-modal-title"
-      onClick={(e) => {
-        if (e.target === e.currentTarget && !submitting) onCancel();
-      }}
     >
-      <div className="w-full max-w-md rounded-2xl bg-white p-5 shadow-xl ring-1 ring-slate-200 sm:p-6">
-        <div className="flex items-start justify-between gap-3">
-          <div>
-            <h3 id="action-modal-title" className="text-base font-bold text-slate-900">
-              {title}
-            </h3>
-            {description && <p className="mt-1 text-sm text-slate-600">{description}</p>}
-          </div>
+      <div className="w-full max-w-md rounded-xl border border-line bg-white shadow-[0_12px_32px_rgba(0,0,0,0.12)]">
+        <div className="flex items-center justify-between border-b border-line px-5 py-3.5">
+          <h3 id="action-modal-title" className="text-base font-semibold text-ink">
+            {title}
+          </h3>
           <button
             type="button"
             onClick={onCancel}
-            disabled={submitting}
-            className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
-            aria-label="Close modal"
+            className="rounded-lg p-1 text-ink-muted hover:bg-surface-subtle hover:text-ink"
+            aria-label="Close"
           >
-            <X className="h-5 w-5" />
+            <X className="h-4 w-4" />
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="mt-4 space-y-4">
-          {fields.map((field, idx) => (
+        <form onSubmit={(e) => void handleSubmit(e)} className="space-y-4 px-5 py-4">
+          {description && <p className="text-sm text-ink-muted">{description}</p>}
+
+          {fields.map((field) => (
             <div key={field.name}>
               <label
                 htmlFor={`modal-field-${field.name}`}
-                className="block text-xs font-semibold text-slate-700"
+                className="block text-xs font-medium text-ink"
               >
                 {field.label}
-                {field.required && <span className="ml-0.5 text-rose-600">*</span>}
               </label>
               <input
                 id={`modal-field-${field.name}`}
@@ -114,32 +98,31 @@ export function ActionModal({
                 required={field.required}
                 min={field.min}
                 step={field.step}
-                autoFocus={idx === 0}
+                placeholder={field.placeholder}
                 value={values[field.name] ?? ''}
                 onChange={(e) => setValues((prev) => ({ ...prev, [field.name]: e.target.value }))}
-                placeholder={field.placeholder}
-                className="mt-1.5 block w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm text-slate-900 focus:border-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/10"
+                className="mt-1.5 w-full rounded-lg border border-line-strong bg-white px-3 py-2 text-sm text-ink placeholder:text-ink-subtle focus:border-ink focus:outline-none"
               />
               {field.helperText && (
-                <p className="mt-1 text-xs text-slate-500">{field.helperText}</p>
+                <p className="mt-1 text-xs text-ink-muted">{field.helperText}</p>
               )}
             </div>
           ))}
 
-          <div className="flex items-center justify-end gap-2 pt-2">
+          <div className="flex justify-end gap-2 pt-2">
             <button
               type="button"
               onClick={onCancel}
               disabled={submitting}
-              className="rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
+              className="rounded-lg border border-line-strong bg-white px-3.5 py-2 text-sm font-medium text-ink hover:bg-surface-subtle"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={submitting}
-              className={`rounded-xl px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-50 ${
-                danger ? 'bg-rose-600 hover:bg-rose-700' : 'bg-slate-900 hover:bg-slate-800'
+              className={`rounded-lg px-4 py-2 text-sm font-semibold text-white transition-colors duration-150 disabled:opacity-50 ${
+                danger ? 'bg-rose-600 hover:bg-rose-700' : 'bg-ink hover:bg-ink/90'
               }`}
             >
               {submitting ? 'Saving…' : confirmLabel}

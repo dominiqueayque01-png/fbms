@@ -55,6 +55,9 @@ export class MenuItemEntity {
   @Column({ name: 'is_everyday_item', type: 'boolean', default: false })
   isEverydayItem: boolean;
 
+  @Column({ name: 'image_url', type: 'text', nullable: true })
+  imageUrl: string | null;
+
   @CreateDateColumn({ name: 'created_at', type: 'timestamptz' })
   createdAt: Date;
 

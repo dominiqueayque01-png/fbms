@@ -12,6 +12,7 @@ import { MenuEverydayFlag1734501600000 } from './migrations/1734501600000-MenuEv
 import { GroceryListItems1734505200000 } from './migrations/1734505200000-GroceryListItems';
 import { GroceryAlwaysFlag1734508800000 } from './migrations/1734508800000-GroceryAlwaysFlag';
 import { GroceryListHistory1734512400000 } from './migrations/1734512400000-GroceryListHistory';
+import { MenuItemImage1734516000000 } from './migrations/1734516000000-MenuItemImage';
 
 function loadLocalEnvIfPresent(): void {
   const envPath = path.resolve(__dirname, '../../.env');
@@ -49,6 +50,7 @@ export const DATABASE_MIGRATIONS = [
   GroceryListItems1734505200000,
   GroceryAlwaysFlag1734508800000,
   GroceryListHistory1734512400000,
+  MenuItemImage1734516000000,
 ];
 
 export function buildDataSourceOptions(env: NodeJS.ProcessEnv = process.env): DataSourceOptions {

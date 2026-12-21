@@ -75,6 +75,12 @@ export class CreateMenuItemDto {
   @IsOptional()
   @IsBoolean()
   isEverydayItem?: boolean;
+
+  @ApiPropertyOptional({ description: 'Dish photo URL or compressed data URL' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(600000)
+  imageUrl?: string | null;
 }
 
 export class UpdateMenuItemDto {
@@ -119,6 +125,12 @@ export class UpdateMenuItemDto {
   @IsOptional()
   @IsBoolean()
   isEverydayItem?: boolean;
+
+  @ApiPropertyOptional({ description: 'Dish photo URL or compressed data URL' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(600000)
+  imageUrl?: string | null;
 }
 
 export class UpdateServingPriceDto {

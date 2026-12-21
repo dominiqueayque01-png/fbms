@@ -1,5 +1,4 @@
 import React, { useState } from 'react';
-import { Lock } from 'lucide-react';
 import { ENV } from '../../config/env';
 import { ApiError } from '../../lib/api-client';
 import { useAuth } from './AuthContext';
@@ -21,7 +20,7 @@ export function LoginPage() {
       if (err instanceof ApiError) {
         setError(err.message);
       } else {
-        setError('Unable to sign in. Please try again.');
+        setError('Sign-in failed. Check connection.');
       }
     } finally {
       setSubmitting(false);
@@ -29,33 +28,32 @@ export function LoginPage() {
   };
 
   return (
-    <div className="flex min-h-screen flex-col justify-center bg-slate-100 px-4 py-12">
-      <div className="mx-auto w-full max-w-md rounded-2xl bg-white p-6 shadow-sm ring-1 ring-slate-200 sm:p-8">
-        <div className="mb-6 text-center">
-          <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-xl bg-slate-900 text-white">
-            <Lock className="h-6 w-6" />
+    <div className="flex min-h-screen flex-col justify-center bg-white px-4 py-12">
+      <div className="mx-auto w-full max-w-sm">
+        <div className="mb-8">
+          <div className="flex items-center gap-2">
+            <h1 className="text-2xl font-bold tracking-tight text-ink">FBMS</h1>
+            {ENV.appEnv !== 'production' && (
+              <span className="rounded bg-amber-100 px-1.5 py-0.5 text-[11px] font-medium text-amber-900">
+                Dev
+              </span>
+            )}
           </div>
-          <h1 className="text-xl font-bold text-slate-900">Family Business Management</h1>
-          <p className="mt-1 text-sm text-slate-600">Karinderya &amp; Sari-Sari Store</p>
-          {ENV.appEnv !== 'production' && (
-            <span className="mt-2 inline-block rounded-full bg-amber-100 px-3 py-0.5 text-xs font-medium text-amber-900">
-              Local Development Mode
-            </span>
-          )}
+          <p className="mt-1 text-sm text-ink-muted">Sign in to continue</p>
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-4">
           {error && (
             <div
               role="alert"
-              className="rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800"
+              className="rounded-lg border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-sm text-rose-800"
             >
               {error}
             </div>
           )}
 
           <div>
-            <label htmlFor="username" className="block text-sm font-medium text-slate-700">
+            <label htmlFor="username" className="block text-sm font-medium text-ink">
               Username
             </label>
             <input
@@ -65,13 +63,13 @@ export function LoginPage() {
               autoComplete="username"
               value={username}
               onChange={(e) => setUsername(e.target.value)}
-              className="mt-1 block w-full rounded-xl border border-slate-300 px-4 py-3 text-base text-slate-900 focus:border-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/10"
-              placeholder="Enter username"
+              className="mt-1.5 block w-full rounded-lg border border-line-strong bg-white px-3.5 py-2.5 text-base text-ink placeholder:text-ink-subtle focus:border-ink focus:outline-none"
+              placeholder="username"
             />
           </div>
 
           <div>
-            <label htmlFor="password" className="block text-sm font-medium text-slate-700">
+            <label htmlFor="password" className="block text-sm font-medium text-ink">
               Password
             </label>
             <input
@@ -81,17 +79,17 @@ export function LoginPage() {
               autoComplete="current-password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              className="mt-1 block w-full rounded-xl border border-slate-300 px-4 py-3 text-base text-slate-900 focus:border-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/10"
-              placeholder="Enter password"
+              className="mt-1.5 block w-full rounded-lg border border-line-strong bg-white px-3.5 py-2.5 text-base text-ink placeholder:text-ink-subtle focus:border-ink focus:outline-none"
+              placeholder="password"
             />
           </div>
 
           <button
             type="submit"
             disabled={submitting}
-            className="w-full rounded-xl bg-slate-900 px-4 py-3.5 text-base font-semibold text-white hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-60"
+            className="w-full rounded-lg bg-ink px-4 py-3 text-sm font-semibold text-white transition-colors duration-150 hover:bg-ink/90 disabled:cursor-not-allowed disabled:opacity-50"
           >
-            {submitting ? 'Signing in…' : 'Sign In'}
+            {submitting ? 'Signing in…' : 'Sign in'}
           </button>
         </form>
       </div>

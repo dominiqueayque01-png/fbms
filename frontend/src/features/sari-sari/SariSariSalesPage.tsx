@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Store, Plus, Trash2, CheckCircle2 } from 'lucide-react';
+import { Check, Plus, Search, Trash2 } from 'lucide-react';
 import { ActionModal } from '../../components/ActionModal';
 import { SARI_SARI_CATEGORIES } from '../../constants/sari-sari-categories';
 import { ApiError, apiRequest } from '../../lib/api-client';
@@ -27,7 +27,6 @@ export function SariSariSalesPage() {
   const [customerRef, setCustomerRef] = useState('');
   const [pendingIdempotencyKey, setPendingIdempotencyKey] = useState<string | null>(null);
 
-  // Daily summary form
   const todayStr = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Manila' });
   const [summaryDate, setSummaryDate] = useState(todayStr);
   const [reconciliationMode, setReconciliationMode] = useState<
@@ -38,7 +37,7 @@ export function SariSariSalesPage() {
   const [summaryNotes, setSummaryNotes] = useState('');
 
   const [error, setError] = useState<string | null>(null);
-  const [successMsg, setSuccessMsg] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [paymentTarget, setPaymentTarget] = useState<Sale | null>(null);
   const [selectedCategory, setSelectedCategory] = useState('ALL');
@@ -56,7 +55,7 @@ export function SariSariSalesPage() {
       setRecentSales(saleList);
       setSummaries(summaryList);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to load Sari-Sari sales.');
+      setError(err instanceof Error ? err.message : 'Failed to load sales.');
     }
   }, []);
 
@@ -92,6 +91,7 @@ export function SariSariSalesPage() {
   }, [products]);
 
   const addToCart = (p: ProductWithStock) => {
+    setNotice(null);
     setCart((prev) => {
       const existing = prev.find((l) => l.productId === p.id);
       if (existing) {
@@ -122,12 +122,12 @@ export function SariSariSalesPage() {
     e.preventDefault();
     if (cart.length === 0) return;
     if (connectionStatus === 'offline') {
-      setError('Device is offline. Transaction was NOT saved — reconnect and retry.');
+      setError('Offline. Reconnect and retry.');
       return;
     }
     setSubmitting(true);
     setError(null);
-    setSuccessMsg(null);
+    setNotice(null);
     const idempotencyKey = pendingIdempotencyKey ?? generateIdempotencyKey();
     setPendingIdempotencyKey(idempotencyKey);
     try {
@@ -145,16 +145,10 @@ export function SariSariSalesPage() {
       setAmountReceived('');
       setCustomerRef('');
       setPendingIdempotencyKey(null);
-      setSuccessMsg(
-        `Sari-Sari sale saved (${formatPHP(created.totalAmount)} · ${created.paymentStatus}). Product stock updated.`,
-      );
+      setNotice(`Saved ${formatPHP(created.totalAmount)}`);
       await loadData();
     } catch (err) {
-      setError(
-        err instanceof ApiError
-          ? `NOT SAVED: ${err.message} (Safe to retry — duplicate protection active.)`
-          : 'NOT SAVED: Failed to save Sari-Sari sale.',
-      );
+      setError(err instanceof ApiError ? err.message : 'Save failed.');
     } finally {
       setSubmitting(false);
     }
@@ -164,7 +158,7 @@ export function SariSariSalesPage() {
     e.preventDefault();
     setSubmitting(true);
     setError(null);
-    setSuccessMsg(null);
+    setNotice(null);
     try {
       await apiRequest('/sales/sari-sari/daily-summary', {
         method: 'POST',
@@ -179,10 +173,10 @@ export function SariSariSalesPage() {
       setSummarySales('');
       setSummaryCollections('');
       setSummaryNotes('');
-      setSuccessMsg('Daily sales summary saved (product-level inventory not deducted).');
+      setNotice('Summary saved');
       await loadData();
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Failed to save daily summary.');
+      setError(err instanceof ApiError ? err.message : 'Save failed.');
     } finally {
       setSubmitting(false);
     }
@@ -199,45 +193,39 @@ export function SariSariSalesPage() {
         idempotencyKey: generateIdempotencyKey(),
         body: { amount },
       });
-      setSuccessMsg(`Payment of ${formatPHP(amount)} recorded.`);
+      setNotice(`Paid ${formatPHP(amount)}`);
       setPaymentTarget(null);
       await loadData();
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Failed to record payment.');
+      setError(err instanceof ApiError ? err.message : 'Payment failed.');
       setPaymentTarget(null);
     }
   };
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex items-center gap-3">
-          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-sarisari-100 text-sarisari-700">
-            <Store className="h-5 w-5" />
-          </div>
-          <div>
-            <h2 className="text-xl font-bold text-slate-900">Sari-Sari Store Sales</h2>
-            <p className="text-sm text-slate-600">
-              Individual transactions (deducts stock) or Daily Summary (no stock deduction)
-            </p>
-          </div>
-        </div>
+    <div className="space-y-8">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-xl font-bold tracking-tight text-ink">Sari-Sari</h1>
 
-        <div className="inline-flex rounded-xl border border-slate-200 bg-white p-1">
+        <div className="inline-flex rounded-lg border border-line bg-surface-subtle p-0.5">
           <button
             type="button"
             onClick={() => setMode('INDIVIDUAL')}
-            className={`rounded-lg px-4 py-2 text-sm font-semibold ${
-              mode === 'INDIVIDUAL' ? 'bg-sarisari-600 text-white' : 'text-slate-600'
+            className={`rounded-md px-3.5 py-1.5 text-xs font-semibold transition-colors duration-150 ${
+              mode === 'INDIVIDUAL'
+                ? 'bg-white text-ink shadow-[0_1px_2px_rgba(0,0,0,0.06)]'
+                : 'text-ink-muted hover:text-ink'
             }`}
           >
-            Individual Sale
+            Sale
           </button>
           <button
             type="button"
             onClick={() => setMode('DAILY_SUMMARY')}
-            className={`rounded-lg px-4 py-2 text-sm font-semibold ${
-              mode === 'DAILY_SUMMARY' ? 'bg-sarisari-600 text-white' : 'text-slate-600'
+            className={`rounded-md px-3.5 py-1.5 text-xs font-semibold transition-colors duration-150 ${
+              mode === 'DAILY_SUMMARY'
+                ? 'bg-white text-ink shadow-[0_1px_2px_rgba(0,0,0,0.06)]'
+                : 'text-ink-muted hover:text-ink'
             }`}
           >
             Daily Summary
@@ -246,66 +234,67 @@ export function SariSariSalesPage() {
       </div>
 
       {error && (
-        <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">
+        <div role="alert" className="rounded-lg border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-sm text-rose-800">
           {error}
         </div>
       )}
-      {successMsg && (
-        <div className="flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
-          <CheckCircle2 className="h-4 w-4 shrink-0" />
-          {successMsg}
+      {notice && (
+        <div role="status" className="flex items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-sm text-emerald-800">
+          <Check className="h-4 w-4 shrink-0" />
+          {notice}
         </div>
       )}
 
       {mode === 'INDIVIDUAL' ? (
-        <div className="grid gap-6 lg:grid-cols-3">
-          <div className="space-y-3 lg:col-span-2">
-            <input
-              type="search"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search product (e.g., shampoo, sabon, biscuit, candy, cigarette)…"
-              className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm"
-            />
+        <div className="grid gap-6 lg:grid-cols-12">
+          <div className="space-y-3 lg:col-span-8">
+            <div className="relative">
+              <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-ink-subtle" />
+              <input
+                type="search"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Search products"
+                className="w-full rounded-lg border border-line bg-white py-2 pl-9 pr-3 text-sm text-ink placeholder:text-ink-subtle focus:border-ink focus:outline-none"
+              />
+            </div>
 
-            <div className="flex flex-wrap gap-2">
+            <div className="flex flex-wrap gap-1.5">
               <button
                 type="button"
                 onClick={() => setSelectedCategory('ALL')}
-                className={`rounded-full px-3 py-1.5 text-xs font-semibold transition-colors ${
+                className={`rounded-md px-2.5 py-1 text-xs font-medium transition-colors duration-150 ${
                   selectedCategory === 'ALL'
-                    ? 'bg-sarisari-600 text-white'
-                    : 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+                    ? 'bg-ink text-white'
+                    : 'border border-line bg-white text-ink-muted hover:text-ink'
                 }`}
               >
                 All ({products.length})
               </button>
               {saleCategories.map((cat) => {
                 const count = products.filter((p) => p.category === cat).length;
+                if (count === 0) return null;
                 return (
                   <button
                     key={cat}
                     type="button"
                     onClick={() => setSelectedCategory(cat)}
-                    className={`rounded-full px-3 py-1.5 text-xs font-semibold transition-colors ${
+                    className={`rounded-md px-2.5 py-1 text-xs font-medium transition-colors duration-150 ${
                       selectedCategory === cat
                         ? 'bg-sarisari-600 text-white'
-                        : 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+                        : 'border border-line bg-white text-ink-muted hover:text-ink'
                     }`}
                   >
-                    {cat}
-                    {count > 0 ? ` (${count})` : ''}
+                    {cat} ({count})
                   </button>
                 );
               })}
             </div>
 
-            <div className="grid gap-3 sm:grid-cols-2">
+            <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
               {visibleProducts.length === 0 ? (
-                <p className="rounded-2xl border border-slate-200 bg-white p-6 text-sm text-slate-500 sm:col-span-2">
-                  {products.length === 0
-                    ? 'No products yet. Add products under Sari-Sari Store → Products first.'
-                    : 'No products match this category or search.'}
+                <p className="col-span-full rounded-xl border border-line bg-surface-subtle p-6 text-center text-xs text-ink-muted">
+                  No products found
                 </p>
               ) : (
                 visibleProducts.map((p) => (
@@ -313,23 +302,20 @@ export function SariSariSalesPage() {
                     key={p.id}
                     type="button"
                     onClick={() => addToCart(p)}
-                    className="flex items-center justify-between rounded-2xl border border-slate-200 bg-white p-4 text-left shadow-sm hover:border-sarisari-600/50 hover:bg-sarisari-50/40"
+                    className="flex flex-col justify-between rounded-xl border border-line bg-white p-3 text-left transition-colors duration-150 hover:border-sarisari-600 active:scale-[0.98]"
                   >
                     <div>
-                      {p.category && (
-                        <p className="text-[11px] font-medium uppercase tracking-wide text-slate-400">
-                          {p.category}
-                        </p>
-                      )}
-                      <p className="font-semibold text-slate-900">{p.name}</p>
-                      <p className="text-xs text-slate-500">
-                        Stock: {Number(p.currentStockBase)} {p.baseUnit.code}
+                      <p className="truncate text-sm font-semibold text-ink">{p.name}</p>
+                      <p className="mt-0.5 text-xs text-ink-muted tabular-nums">
+                        {Number(p.currentStockBase)} {p.baseUnit.code}
                       </p>
                     </div>
-                    <span className="inline-flex items-center gap-1 rounded-xl bg-sarisari-50 px-3 py-1.5 text-sm font-bold text-sarisari-700">
-                      <Plus className="h-3.5 w-3.5" />
-                      {formatPHP(p.sellingPrice)}
-                    </span>
+                    <div className="mt-3 flex items-center justify-between">
+                      <span className="text-sm font-bold text-sarisari-700 tabular-nums">
+                        {formatPHP(p.sellingPrice)}
+                      </span>
+                      <Plus className="h-4 w-4 text-ink-subtle" />
+                    </div>
                   </button>
                 ))
               )}
@@ -338,48 +324,64 @@ export function SariSariSalesPage() {
 
           <form
             onSubmit={handleSaveIndividualSale}
-            className="flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"
+            className="flex flex-col justify-between rounded-xl border border-line bg-surface-subtle/60 p-4 lg:col-span-4"
           >
             <div>
-              <h3 className="text-base font-semibold text-slate-900">Sale Basket</h3>
+              <div className="flex items-center justify-between pb-3">
+                <h2 className="text-sm font-semibold text-ink">Cart</h2>
+                {cart.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setCart([])}
+                    className="text-xs text-ink-muted hover:text-rose-700"
+                  >
+                    Clear
+                  </button>
+                )}
+              </div>
+
               {cart.length === 0 ? (
-                <p className="mt-4 rounded-xl bg-slate-50 p-4 text-center text-sm text-slate-500">
-                  Tap products to add to basket.
+                <p className="border-t border-line py-8 text-center text-xs text-ink-muted">
+                  Tap an item to add
                 </p>
               ) : (
-                <ul className="mt-3 divide-y divide-slate-100">
+                <ul className="divide-y divide-line border-t border-line">
                   {cart.map((line) => (
-                    <li key={line.productId} className="flex items-center justify-between py-2.5">
-                      <div>
-                        <p className="text-sm font-medium text-slate-900">{line.name}</p>
-                        <p className="text-xs text-slate-500">
+                    <li
+                      key={line.productId}
+                      className="flex items-center justify-between gap-2 py-2.5"
+                    >
+                      <div className="min-w-0">
+                        <p className="truncate text-sm font-medium text-ink">{line.name}</p>
+                        <p className="text-xs text-ink-muted tabular-nums">
                           {formatPHP(line.unitPrice)} / {line.unitCode}
                         </p>
                       </div>
-                      <div className="flex items-center gap-1.5">
+                      <div className="flex items-center gap-1">
                         <button
                           type="button"
                           onClick={() => updateQty(line.productId, -1)}
-                          className="h-8 w-8 rounded-lg border border-slate-300 font-bold"
+                          className="h-7 w-7 rounded-md border border-line-strong bg-white text-xs font-bold"
                         >
                           −
                         </button>
-                        <span className="w-7 text-center text-sm font-semibold">
+                        <span className="w-6 text-center text-xs font-semibold tabular-nums">
                           {line.quantity}
                         </span>
                         <button
                           type="button"
                           onClick={() => updateQty(line.productId, 1)}
-                          className="h-8 w-8 rounded-lg border border-slate-300 font-bold"
+                          className="h-7 w-7 rounded-md border border-line-strong bg-white text-xs font-bold"
                         >
                           +
                         </button>
                         <button
                           type="button"
                           onClick={() => updateQty(line.productId, -line.quantity)}
-                          className="ml-1 text-slate-400 hover:text-rose-600"
+                          className="ml-0.5 rounded-md p-1 text-ink-subtle hover:text-rose-600"
+                          aria-label="Remove"
                         >
-                          <Trash2 className="h-4 w-4" />
+                          <Trash2 className="h-3.5 w-3.5" />
                         </button>
                       </div>
                     </li>
@@ -388,23 +390,26 @@ export function SariSariSalesPage() {
               )}
             </div>
 
-            <div className="mt-5 space-y-3 border-t border-slate-200 pt-4">
-              <div className="flex items-center justify-between text-lg font-bold text-slate-900">
-                <span>Total</span>
-                <span>{formatPHP(cartTotal)}</span>
+            <div className="mt-4 space-y-2.5 border-t border-line pt-4">
+              <div className="flex items-baseline justify-between">
+                <span className="text-xs font-medium text-ink-muted">Total</span>
+                <span className="text-xl font-bold text-ink tabular-nums">
+                  {formatPHP(cartTotal)}
+                </span>
               </div>
               <input
                 type="number"
                 step="0.01"
                 min="0"
+                inputMode="decimal"
                 value={amountReceived}
                 onChange={(e) => setAmountReceived(e.target.value)}
-                placeholder={`Amount received (default ${cartTotal.toFixed(2)})`}
-                className="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm"
+                placeholder={`Cash received (${cartTotal.toFixed(2)})`}
+                aria-label="Cash received"
+                className="w-full rounded-lg border border-line-strong bg-white px-3 py-2 text-sm text-ink placeholder:text-ink-subtle focus:border-ink focus:outline-none"
               />
               <div className="space-y-1.5">
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <span className="text-[11px] font-medium text-slate-500">Buyer tag:</span>
+                <div className="flex flex-wrap gap-1.5">
                   {(
                     [
                       ['', 'Customer'],
@@ -416,10 +421,10 @@ export function SariSariSalesPage() {
                       key={label}
                       type="button"
                       onClick={() => setCustomerRef(tagVal)}
-                      className={`rounded-lg px-2.5 py-1 text-[11px] font-semibold transition-colors ${
+                      className={`rounded-md px-2.5 py-1 text-xs font-medium transition-colors duration-150 ${
                         customerRef === tagVal
                           ? 'bg-sarisari-600 text-white'
-                          : 'border border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100'
+                          : 'border border-line bg-white text-ink-muted hover:text-ink'
                       }`}
                     >
                       {label}
@@ -430,16 +435,17 @@ export function SariSariSalesPage() {
                   type="text"
                   value={customerRef}
                   onChange={(e) => setCustomerRef(e.target.value)}
-                  placeholder="Buyer / customer note (optional)"
-                  className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+                  placeholder="Buyer note (optional)"
+                  aria-label="Buyer note"
+                  className="w-full rounded-lg border border-line-strong bg-white px-3 py-2 text-sm text-ink placeholder:text-ink-subtle focus:border-ink focus:outline-none"
                 />
               </div>
               <button
                 type="submit"
                 disabled={cart.length === 0 || submitting}
-                className="w-full rounded-xl bg-sarisari-600 px-4 py-3 text-base font-semibold text-white hover:bg-sarisari-700 disabled:opacity-50"
+                className="w-full rounded-lg bg-sarisari-600 px-4 py-2.5 text-sm font-semibold text-white transition-colors duration-150 hover:bg-sarisari-700 disabled:opacity-40"
               >
-                {submitting ? 'Saving…' : 'Save Sari-Sari Sale'}
+                {submitting ? 'Saving…' : 'Save Sale'}
               </button>
             </div>
           </form>
@@ -447,27 +453,21 @@ export function SariSariSalesPage() {
       ) : (
         <form
           onSubmit={handleSaveDailySummary}
-          className="max-w-xl space-y-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"
+          className="max-w-lg space-y-4 rounded-xl border border-line bg-white p-5"
         >
-          <p className="rounded-xl bg-amber-50 p-3 text-xs text-amber-900">
-            Daily sales summaries do <strong>not</strong> deduct product-level inventory. The system
-            prevents double counting if itemized sales already exist for the selected date.
-          </p>
           <div className="grid gap-3 sm:grid-cols-2">
             <div>
-              <label className="block text-xs font-medium text-slate-600">Business Date</label>
+              <label className="block text-xs font-medium text-ink-muted">Date</label>
               <input
                 type="date"
                 required
                 value={summaryDate}
                 onChange={(e) => setSummaryDate(e.target.value)}
-                className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm"
+                className="mt-1 w-full rounded-lg border border-line-strong px-3 py-2 text-sm"
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-slate-600">
-                Reconciliation Mode
-              </label>
+              <label className="block text-xs font-medium text-ink-muted">Mode</label>
               <select
                 value={reconciliationMode}
                 onChange={(e) =>
@@ -475,14 +475,14 @@ export function SariSariSalesPage() {
                     e.target.value as 'SUMMARY_ONLY_DAY' | 'ADDITIONAL_UNITEMIZED',
                   )
                 }
-                className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm"
+                className="mt-1 w-full rounded-lg border border-line-strong px-3 py-2 text-sm"
               >
-                <option value="SUMMARY_ONLY_DAY">Summary-only day (no itemized sales)</option>
-                <option value="ADDITIONAL_UNITEMIZED">Additional unitemized sales only</option>
+                <option value="SUMMARY_ONLY_DAY">Summary only</option>
+                <option value="ADDITIONAL_UNITEMIZED">Additional unitemized</option>
               </select>
             </div>
             <div>
-              <label className="block text-xs font-medium text-slate-600">Total Sales (₱)</label>
+              <label className="block text-xs font-medium text-ink-muted">Sales (₱)</label>
               <input
                 type="number"
                 step="0.01"
@@ -490,13 +490,11 @@ export function SariSariSalesPage() {
                 required
                 value={summarySales}
                 onChange={(e) => setSummarySales(e.target.value)}
-                className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm"
+                className="mt-1 w-full rounded-lg border border-line-strong px-3 py-2 text-sm"
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-slate-600">
-                Total Collections Received (₱)
-              </label>
+              <label className="block text-xs font-medium text-ink-muted">Collected (₱)</label>
               <input
                 type="number"
                 step="0.01"
@@ -504,109 +502,148 @@ export function SariSariSalesPage() {
                 required
                 value={summaryCollections}
                 onChange={(e) => setSummaryCollections(e.target.value)}
-                className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm"
+                className="mt-1 w-full rounded-lg border border-line-strong px-3 py-2 text-sm"
               />
             </div>
           </div>
-          <textarea
-            rows={2}
+          <input
+            type="text"
             value={summaryNotes}
             onChange={(e) => setSummaryNotes(e.target.value)}
-            placeholder="Notes (optional)"
-            className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+            placeholder="Note (optional)"
+            className="w-full rounded-lg border border-line-strong px-3 py-2 text-sm"
           />
           <button
             type="submit"
             disabled={submitting}
-            className="rounded-xl bg-sarisari-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-sarisari-700 disabled:opacity-50"
+            className="rounded-lg bg-sarisari-600 px-4 py-2 text-sm font-semibold text-white hover:bg-sarisari-700 disabled:opacity-50"
           >
-            Save Daily Summary
+            Save Summary
           </button>
         </form>
       )}
 
-      {/* Recent Itemized Sales & Daily Summaries */}
-      <section className="grid gap-6 lg:grid-cols-2">
-        <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-          <h3 className="mb-3 text-base font-semibold text-slate-900">Recent Individual Sales</h3>
-          <div className="space-y-2">
-            {recentSales.length === 0 ? (
-              <p className="text-sm text-slate-500">No individual Sari-Sari sales yet.</p>
-            ) : (
-              recentSales.slice(0, 10).map((s) => (
-                <div
-                  key={s.id}
-                  className="flex items-center justify-between rounded-xl border border-slate-100 bg-slate-50 p-3 text-sm"
-                >
-                  <div>
-                    <p className="font-semibold text-slate-900">{formatPHP(s.totalAmount)}</p>
-                    <p className="text-xs text-slate-500">{formatManilaDateTime(s.soldAt)}</p>
-                  </div>
-                  <div className="text-right">
-                    <span className="rounded-full bg-white px-2.5 py-0.5 text-xs font-medium text-slate-700 ring-1 ring-slate-200">
-                      {s.paymentStatus}
-                    </span>
-                    {s.status === 'ACTIVE' && Number(s.outstandingBalance) > 0 && (
-                      <button
-                        type="button"
-                        onClick={() => setPaymentTarget(s)}
-                        className="ml-2 rounded-lg bg-emerald-600 px-2.5 py-1 text-xs font-semibold text-white"
-                      >
-                        + Pay ({formatPHP(s.outstandingBalance)})
-                      </button>
-                    )}
-                  </div>
-                </div>
-              ))
-            )}
+      {/* Recent Sales */}
+      <section className="space-y-3">
+        <h2 className="text-sm font-semibold text-ink">
+          {mode === 'INDIVIDUAL' ? 'Recent Sales' : 'Recent Summaries'}
+        </h2>
+        {mode === 'INDIVIDUAL' ? (
+          <div className="overflow-x-auto rounded-xl border border-line bg-white">
+            <table className="min-w-full divide-y divide-line text-left text-sm">
+              <thead className="bg-surface-subtle text-xs font-medium text-ink-muted">
+                <tr>
+                  <th className="px-3.5 py-2.5">Time</th>
+                  <th className="px-3.5 py-2.5">Items</th>
+                  <th className="px-3.5 py-2.5">Total</th>
+                  <th className="px-3.5 py-2.5">Status</th>
+                  <th className="px-3.5 py-2.5 text-right">Action</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-line">
+                {recentSales.length === 0 ? (
+                  <tr>
+                    <td colSpan={5} className="px-3.5 py-6 text-center text-xs text-ink-muted">
+                      No sales yet
+                    </td>
+                  </tr>
+                ) : (
+                  recentSales.map((sale) => (
+                    <tr key={sale.id}>
+                      <td className="whitespace-nowrap px-3.5 py-2.5 text-xs text-ink-muted">
+                        {formatManilaDateTime(sale.soldAt)}
+                        {sale.customerReference && (
+                          <p className="font-medium text-ink">{sale.customerReference}</p>
+                        )}
+                      </td>
+                      <td className="px-3.5 py-2.5 text-xs text-ink">
+                        {sale.items.map((it) => (
+                          <div key={it.id}>
+                            {Number(it.quantity)}× {it.itemNameSnapshot}
+                          </div>
+                        ))}
+                      </td>
+                      <td className="whitespace-nowrap px-3.5 py-2.5 text-sm font-semibold text-ink tabular-nums">
+                        {formatPHP(sale.totalAmount)}
+                        {Number(sale.outstandingBalance) > 0 && (
+                          <p className="text-[11px] font-medium text-amber-700">
+                            Due {formatPHP(sale.outstandingBalance)}
+                          </p>
+                        )}
+                      </td>
+                      <td className="px-3.5 py-2.5 text-xs font-medium text-ink-muted">
+                        {sale.paymentStatus}
+                      </td>
+                      <td className="px-3.5 py-2.5 text-right">
+                        {sale.status === 'ACTIVE' && Number(sale.outstandingBalance) > 0 && (
+                          <button
+                            type="button"
+                            onClick={() => setPaymentTarget(sale)}
+                            className="rounded-md bg-emerald-700 px-2.5 py-1 text-xs font-medium text-white hover:bg-emerald-800"
+                          >
+                            Pay
+                          </button>
+                        )}
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
           </div>
-        </div>
-
-        <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-          <h3 className="mb-3 text-base font-semibold text-slate-900">Recorded Daily Summaries</h3>
-          <div className="space-y-2">
-            {summaries.length === 0 ? (
-              <p className="text-sm text-slate-500">No daily summaries recorded yet.</p>
-            ) : (
-              summaries.map((sum) => (
-                <div
-                  key={sum.id}
-                  className="flex items-center justify-between rounded-xl border border-slate-100 bg-slate-50 p-3 text-sm"
-                >
-                  <div>
-                    <p className="font-semibold text-slate-900">{sum.businessDate}</p>
-                    <p className="text-xs text-slate-500">{sum.reconciliationMode}</p>
-                  </div>
-                  <div className="text-right text-xs">
-                    <p className="font-semibold text-slate-900">
-                      Sales: {formatPHP(sum.totalSalesAmount)}
-                    </p>
-                    <p className="text-emerald-700">
-                      Collected: {formatPHP(sum.totalCollectionsAmount)}
-                    </p>
-                  </div>
-                </div>
-              ))
-            )}
+        ) : (
+          <div className="overflow-x-auto rounded-xl border border-line bg-white">
+            <table className="min-w-full divide-y divide-line text-left text-sm">
+              <thead className="bg-surface-subtle text-xs font-medium text-ink-muted">
+                <tr>
+                  <th className="px-3.5 py-2.5">Date</th>
+                  <th className="px-3.5 py-2.5">Sales</th>
+                  <th className="px-3.5 py-2.5">Collected</th>
+                  <th className="px-3.5 py-2.5">Note</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-line">
+                {summaries.length === 0 ? (
+                  <tr>
+                    <td colSpan={4} className="px-3.5 py-6 text-center text-xs text-ink-muted">
+                      No summaries yet
+                    </td>
+                  </tr>
+                ) : (
+                  summaries.map((s) => (
+                    <tr key={s.id}>
+                      <td className="px-3.5 py-2.5 text-xs font-medium text-ink">
+                        {s.businessDate}
+                      </td>
+                      <td className="px-3.5 py-2.5 text-sm font-semibold tabular-nums">
+                        {formatPHP(s.totalSalesAmount)}
+                      </td>
+                      <td className="px-3.5 py-2.5 text-sm font-semibold text-emerald-700 tabular-nums">
+                        {formatPHP(s.totalCollectionsAmount)}
+                      </td>
+                      <td className="px-3.5 py-2.5 text-xs text-ink-muted">{s.notes ?? '—'}</td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
           </div>
-        </div>
+        )}
       </section>
 
       <ActionModal
         open={Boolean(paymentTarget)}
-        title="Record Additional Payment"
+        title="Add Payment"
         description={
-          paymentTarget
-            ? `Remaining balance: ${formatPHP(paymentTarget.outstandingBalance)}`
-            : undefined
+          paymentTarget ? `Balance: ${formatPHP(paymentTarget.outstandingBalance)}` : undefined
         }
-        confirmLabel="Record Payment"
+        confirmLabel="Save Payment"
         fields={
           paymentTarget
             ? [
                 {
                   name: 'amount',
-                  label: 'Payment Amount (₱)',
+                  label: 'Amount (₱)',
                   type: 'number',
                   defaultValue: paymentTarget.outstandingBalance,
                   min: '0.01',
